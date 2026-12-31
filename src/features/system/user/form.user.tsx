@@ -6,7 +6,7 @@ import {
   useQuery,
   useQueryClient,
 } from '@tanstack/react-query'
-import { Plus, X } from 'lucide-react'
+import { Plus } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { toast } from 'sonner'
 import { identityKey } from '@/api/auth/identity'
@@ -239,7 +239,7 @@ function UserForm({
               )}
             </form.Field>
           </div>
-          <fieldset>
+          <fieldset className="min-w-0">
             <legend className="mb-2 font-medium">角色</legend>
             {roles.isPending ? (
               <Spinner className="my-4 justify-self-center" />
@@ -280,23 +280,7 @@ function UserForm({
                         {field.state.value.map((id) => {
                           const name = labels.get(id)
                           if (name === undefined) return null
-                          return (
-                            <ComboboxChip key={id} showRemove={false}>
-                              {name}
-                              <BaseCombobox.ChipRemove
-                                aria-label={`移除${name}`}
-                                render={
-                                  <Button
-                                    type="button"
-                                    size="icon-xs"
-                                    variant="ghost"
-                                  />
-                                }
-                              >
-                                <X className="size-3" />
-                              </BaseCombobox.ChipRemove>
-                            </ComboboxChip>
-                          )
+                          return <ComboboxChip key={id}>{name}</ComboboxChip>
                         })}
                         <ComboboxChipsInput
                           aria-label="角色"
@@ -319,16 +303,20 @@ function UserForm({
                     </Combobox>
                   )}
                 </form.Field>
-                {unavailable?.map((role) => (
-                  <Badge
-                    className="mt-2 mr-2"
-                    key={role.id}
-                    variant="secondary"
-                    aria-disabled="true"
-                  >
-                    {role.name}
-                  </Badge>
-                ))}
+                {unavailable?.length ? (
+                  <div className="mt-2 flex flex-wrap gap-2">
+                    {unavailable.map((role) => (
+                      <Badge
+                        className="max-w-full wrap-anywhere whitespace-normal"
+                        key={role.id}
+                        variant="secondary"
+                        aria-disabled="true"
+                      >
+                        {role.name}
+                      </Badge>
+                    ))}
+                  </div>
+                ) : null}
               </>
             )}
           </fieldset>

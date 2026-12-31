@@ -45,7 +45,7 @@ import { usePermissions } from '@/hooks/use-session'
 import { responseErrorMessage } from '@/lib/http/schema'
 import { textValue } from '@/utils/search'
 import { RuleEditor } from './form.rule'
-import { describeValue, expressions, fieldName, modelName } from './schema.rule'
+import { expressions, fieldName, modelName, variableNotes } from './schema.rule'
 
 const features = pagedOptions.features
 const col = createColumnHelper<typeof features, Rule>()
@@ -64,44 +64,50 @@ export function Rules() {
   const columns = col.columns([
     col.accessor('name', {
       header: '规则名称',
-      size: 202,
+      size: 182,
+      cell: ({ getValue }) => <TextCell value={getValue()} />,
       enableHiding: false,
       enableSorting: true,
     }),
+    col.accessor('operator', {
+      header: '逻辑关系',
+      size: 108,
+      enableSorting: true,
+      cell: ({ getValue }) => ['AND', 'OR'][getValue()] ?? getValue(),
+    }),
     col.accessor('model', {
       header: '模型',
-      size: 100,
+      size: 102,
       enableSorting: true,
       cell: ({ getValue }) => (
-        <span title={getValue()}>{modelName(getValue())}</span>
+        <TextCell value={getValue()}>{modelName(getValue())}</TextCell>
       ),
     }),
     col.accessor('column', {
       header: '字段',
-      size: 116,
+      size: 130,
       enableSorting: true,
       cell: ({ getValue }) => (
-        <span title={getValue()}>{fieldName(getValue())}</span>
+        <TextCell value={getValue()}>{fieldName(getValue())}</TextCell>
       ),
     }),
-    col.accessor('operator', {
-      header: '关系',
-      size: 90,
-      enableSorting: true,
-      cell: ({ getValue }) => (getValue() ? '或' : '且'),
-    }),
     col.accessor('expression', {
-      header: '表达式',
-      size: 102,
+      header: '操作符',
+      size: 96,
       enableSorting: true,
-      cell: ({ getValue }) => expressions[getValue()] ?? getValue(),
+      cell: ({ getValue }) => (
+        <code>{expressions[getValue()]?.symbol ?? getValue()}</code>
+      ),
     }),
     col.accessor('value', {
-      header: '规则值',
-      size: 150,
-      cell: ({ row }) => (
-        <TextCell value={row.original.value}>
-          {describeValue(row.original, variables.data ?? [])}
+      header: '比较值',
+      size: 164,
+      cell: ({ row, getValue }) => (
+        <TextCell
+          value={getValue()}
+          description={variableNotes(row.original, variables.data ?? [])}
+        >
+          <code>{getValue()}</code>
         </TextCell>
       ),
     }),

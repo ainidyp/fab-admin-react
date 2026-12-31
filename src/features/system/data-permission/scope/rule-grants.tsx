@@ -5,7 +5,6 @@ import {
   useMutation,
   useQuery,
 } from '@tanstack/react-query'
-import { X } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { toast } from 'sonner'
 import { ruleOptions } from '@/api/system/data-rule'
@@ -134,23 +133,7 @@ function ScopeRules({
                     >
                       {field.state.value.map((id) => {
                         const name = labels.get(id)
-                        return (
-                          <ComboboxChip key={id} showRemove={false}>
-                            {name}
-                            <BaseCombobox.ChipRemove
-                              aria-label={`移除${name}`}
-                              render={
-                                <Button
-                                  type="button"
-                                  size="icon-xs"
-                                  variant="ghost"
-                                />
-                              }
-                            >
-                              <X className="size-3" />
-                            </BaseCombobox.ChipRemove>
-                          </ComboboxChip>
-                        )
+                        return <ComboboxChip key={id}>{name}</ComboboxChip>
                       })}
                       <ComboboxChipsInput
                         aria-label="规则"

@@ -11,7 +11,7 @@ test('偏好跨标签同步并保留系统模式', async ({ page, context }) => 
       }),
     )
   })
-  await page.route('**/api/**', (route) => route.abort())
+  await page.route('**/api/v1/**', (route) => route.abort())
   await page.goto('/login')
   await expect(page.locator('html')).toHaveClass(/dark/)
   const prefs = await page.evaluate(() => ({

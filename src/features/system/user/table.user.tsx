@@ -1,6 +1,8 @@
 import { createColumnHelper } from '@tanstack/react-table'
 import type { User } from '@/api/system/user'
 import { actionColumn, pagedOptions } from '@/components/data-table/options'
+import { TextCell } from '@/components/data-table/text-cell'
+import { timeColumn } from '@/components/data-table/time-column'
 import { Badge } from '@/components/ui/badge'
 
 export const features = pagedOptions.features
@@ -18,6 +20,7 @@ export const columns = col.columns([
     id: 'department',
     enableSorting: true,
     header: '部门',
+    cell: ({ getValue }) => <TextCell value={getValue()} />,
     size: 100,
   }),
   col.accessor(
@@ -25,6 +28,7 @@ export const columns = col.columns([
     {
       id: 'roles',
       header: '角色',
+      cell: ({ getValue }) => <TextCell value={getValue()} />,
       size: 104,
     },
   ),
@@ -47,10 +51,7 @@ export const columns = col.columns([
   col.accessor('phone', { header: '手机号', enableSorting: true, size: 142 }),
   col.accessor('last_login_time', {
     header: '最近登录',
-    cell: ({ getValue }) => (
-      <time className="table-time">{getValue() ?? '—'}</time>
-    ),
-    size: 184,
+    ...timeColumn,
     enableSorting: true,
     sortDescFirst: true,
   }),

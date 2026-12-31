@@ -57,12 +57,13 @@ const col = createColumnHelper<typeof features, Role>()
 const columns = col.columns([
   col.accessor('name', {
     header: '角色名称',
+    cell: ({ getValue }) => <TextCell value={getValue()} />,
     size: 176,
     enableHiding: false,
     enableSorting: true,
   }),
   col.accessor('is_filter_scopes', {
-    header: '数据范围过滤',
+    header: '按数据范围过滤',
     size: 156,
     enableSorting: true,
     cell: ({ getValue }) => (getValue() ? '开启' : '关闭'),

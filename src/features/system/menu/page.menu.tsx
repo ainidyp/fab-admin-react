@@ -99,7 +99,7 @@ const columns = col.columns([
               className="size-4 shrink-0 text-muted-foreground"
             />
           )}
-          <span className="truncate">{getValue()}</span>
+          <TextCell value={getValue()} />
         </div>
       )
     },

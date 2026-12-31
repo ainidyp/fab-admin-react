@@ -7,6 +7,7 @@ import {
   DialogTitle,
   DialogTrigger,
 } from '@/components/ui/dialog'
+import { displayTime } from '@/utils/date-time'
 export function Details({ log }: { log: Log }) {
   return (
     <Dialog>
@@ -22,8 +23,8 @@ export function Details({ log }: { log: Log }) {
 
         <div className="dialog-body">
           <dl className="detail-list">
-            <dt>时间</dt>
-            <dd>{log.login_time || '—'}</dd>
+            <dt>登录时间</dt>
+            <dd>{displayTime(log.login_time)}</dd>
             <dt>IP 地址</dt>
             <dd>{log.ip || '—'}</dd>
             <dt>位置</dt>
@@ -37,7 +38,13 @@ export function Details({ log }: { log: Log }) {
                 '—'}
             </dd>
             <dt>结果</dt>
-            <dd>{log.msg || '—'}</dd>
+            <dd>{log.status === 1 ? '成功' : '失败'}</dd>
+            {log.msg && (
+              <>
+                <dt>说明</dt>
+                <dd>{log.msg}</dd>
+              </>
+            )}
           </dl>
         </div>
       </DialogContent>

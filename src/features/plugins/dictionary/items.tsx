@@ -16,6 +16,7 @@ import {
 import { DataTableColumnHeader } from '@/components/data-table/column-header'
 import { actionColumn, pagedOptions } from '@/components/data-table/options'
 import { DataTablePagination } from '@/components/data-table/pagination'
+import { TextCell } from '@/components/data-table/text-cell'
 import { DataTableViewOptions } from '@/components/data-table/view-options'
 import {
   AlertDialog,
@@ -61,11 +62,17 @@ const col = createColumnHelper<typeof features, DictionaryItem>()
 const columns = col.columns([
   col.accessor('label', {
     header: '标签',
+    cell: ({ getValue }) => <TextCell value={getValue()} />,
     size: 129,
     enableHiding: false,
     enableSorting: true,
   }),
-  col.accessor('value', { header: '值', size: 131, enableSorting: true }),
+  col.accessor('value', {
+    header: '值',
+    cell: ({ getValue }) => <TextCell value={getValue()} />,
+    size: 131,
+    enableSorting: true,
+  }),
   col.accessor('color', {
     header: '颜色',
     size: 139,

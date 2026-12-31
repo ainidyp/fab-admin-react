@@ -320,7 +320,7 @@ export function LoginLogs() {
         <Empty>暂无数据</Empty>
       ) : (
         <div className="@container/table overflow-hidden rounded-md border">
-          <Table className="management-table [&_td:has(time)]:min-w-24">
+          <Table className="management-table">
             <TableHeader>
               <TableRow>
                 {selectable && (

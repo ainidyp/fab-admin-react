@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest'
 import { scheduleSchema } from '@/api/scheduler/manage'
-import { describeCron } from './display.manage'
+import { describeCron, periodLabel } from './display.manage'
 import { scheduleFormValues, scheduleInput } from './schema.manage'
 
 test('切换调度和过期方式仅提交当前值，保留其他表单输入', () => {
@@ -53,4 +53,25 @@ test('调度周期使用中文说明，无法解释时保留 Cron 原文', () =>
   expect(describeCron('0 8 * * 1-5')).toContain('星期一至星期五')
   expect(describeCron('1 * * * *')).toContain('第 1 分钟')
   expect(describeCron('unknown')).toBe('Cron unknown')
+})
+
+test('列表保留原始 Cron 或数值和单位，周期说明单独展示', () => {
+  const row = scheduleSchema.parse({
+    id: 1,
+    name: '同步',
+    task: 'sync',
+    type: 1,
+    crontab: '0 8 * * 1-5',
+    status: 1,
+    total_run_count: 0,
+  })
+  expect(periodLabel(row)).toBe('0 8 * * 1-5')
+  expect(
+    periodLabel({
+      ...row,
+      type: 0,
+      interval_every: 5,
+      interval_period: 'minutes',
+    }),
+  ).toBe('5 分钟')
 })

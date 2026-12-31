@@ -5,10 +5,11 @@ import { tanstackRouter } from '@tanstack/router-plugin/vite'
 import react from '@vitejs/plugin-react'
 import { defineConfig } from 'vitest/config'
 
+const backend = 'http://127.0.0.1:8001'
 const proxy = {
-  '/ws/socket.io': { target: 'http://127.0.0.1:8000', ws: true },
-  '/api': 'http://127.0.0.1:8000',
-  '/static/upload': 'http://127.0.0.1:8000',
+  '/ws/socket.io': { target: backend, ws: true },
+  '/api': backend,
+  '/static/upload': backend,
 }
 
 export default defineConfig(({ mode }) => ({

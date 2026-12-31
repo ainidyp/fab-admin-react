@@ -96,7 +96,7 @@ export function Redis() {
                 <dd>{query.data.info.keys_num}</dd>
                 <dt>已用内存</dt>
                 <dd>{query.data.info.used_memory_human}</dd>
-                <dt>每秒操作</dt>
+                <dt>每秒操作数</dt>
                 <dd>{query.data.info.instantaneous_ops_per_sec}</dd>
                 <dt>命令总数</dt>
                 <dd>{query.data.info.total_commands_processed}</dd>

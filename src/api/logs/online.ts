@@ -9,6 +9,7 @@ export type SessionRow = {
   username: string
   nickname: string
   ip: string
+  device: string
   browser: string
   os: string
   last_login_time: string

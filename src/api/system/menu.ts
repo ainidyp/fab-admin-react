@@ -23,7 +23,7 @@ const menu = z.object({
   status: flag,
   display: flag,
   cache: flag,
-  sort: flag,
+  sort: z._default(z.number(), 0),
   type: flag,
   get children(): z.ZodMiniOptional<
     z.ZodMiniNullable<z.ZodMiniArray<typeof menu>>

@@ -7,6 +7,7 @@ import {
   DialogTitle,
   DialogTrigger,
 } from '@/components/ui/dialog'
+import { displayTime } from '@/utils/date-time'
 import { labels } from './table.record'
 export function RecordDetails({ row }: { row: RecordRow }) {
   return (
@@ -36,20 +37,18 @@ export function RecordDetails({ row }: { row: RecordRow }) {
             <dt>重试次数</dt>
             <dd>{row.retries ?? '—'}</dd>
             <dt>完成时间</dt>
-            <dd>{row.date_done || '—'}</dd>
+            <dd>{displayTime(row.date_done)}</dd>
             <dt>位置参数</dt>
-            <dd>{JSON.stringify(row.args) || '—'}</dd>
+            <dd>
+              <RecordValue value={row.args} />
+            </dd>
             <dt>关键字参数</dt>
-            <dd>{JSON.stringify(row.kwargs) || '—'}</dd>
+            <dd>
+              <RecordValue value={row.kwargs} />
+            </dd>
             <dt>结果</dt>
             <dd>
-              {row.result == null ? (
-                '—'
-              ) : (
-                <pre className="max-h-72 overflow-auto rounded-md bg-muted p-3 text-xs">
-                  {JSON.stringify(row.result, null, 2)}
-                </pre>
-              )}
+              <RecordValue value={row.result} />
             </dd>
             <dt>异常</dt>
             <dd>{row.traceback || '—'}</dd>
@@ -57,5 +56,15 @@ export function RecordDetails({ row }: { row: RecordRow }) {
         </div>
       </DialogContent>
     </Dialog>
+  )
+}
+
+function RecordValue({ value }: { value: unknown }) {
+  if (value == null || value === '') return '—'
+  if (typeof value !== 'object') return String(value)
+  return (
+    <pre className="max-h-72 overflow-auto rounded-md bg-muted p-3 text-xs">
+      {JSON.stringify(value, null, 2)}
+    </pre>
   )
 }

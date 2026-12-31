@@ -155,10 +155,27 @@ export function Plugins() {
           <InstallPlugin />
         </div>
       </header>
-      {changed.data && (
-        <Alert className="mb-4" role="status">
-          <AlertDescription>插件有变更，请重启后端服务。</AlertDescription>
+      {query.isSuccess && changed.isError ? (
+        <Alert className="mb-4" variant="destructive">
+          <AlertDescription className="flex flex-wrap items-center gap-2">
+            无法读取插件变更状态
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              disabled={changed.isFetching}
+              onClick={() => void changed.refetch()}
+            >
+              重试
+            </Button>
+          </AlertDescription>
         </Alert>
+      ) : (
+        changed.data && (
+          <Alert className="mb-4" role="status">
+            <AlertDescription>插件有变更，请重启后端服务。</AlertDescription>
+          </Alert>
+        )
       )}
       {query.isPending ? (
         <Empty>
@@ -211,7 +228,9 @@ export function Plugins() {
                               </DialogTrigger>
                               <DialogContent aria-describedby={undefined}>
                                 <DialogHeader>
-                                  <DialogTitle>{plugin.summary}</DialogTitle>
+                                  <DialogTitle className="max-h-28 overflow-auto wrap-anywhere">
+                                    {plugin.summary}
+                                  </DialogTitle>
                                 </DialogHeader>
 
                                 <div className="dialog-body">
@@ -220,6 +239,8 @@ export function Plugins() {
                                     <dd>{plugin.name}</dd>
                                     <dt>版本</dt>
                                     <dd>{plugin.version}</dd>
+                                    <dt>作者</dt>
+                                    <dd>{plugin.author || '—'}</dd>
                                     <dt>FBA 版本</dt>
                                     <dd>{plugin.fba_version || '—'}</dd>
                                     <dt>说明</dt>

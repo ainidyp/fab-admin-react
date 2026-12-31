@@ -24,6 +24,7 @@ import {
 import { Field, FieldLabel } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
 import { usePermissions } from '@/hooks/use-session'
+import { displayTime } from '@/utils/date-time'
 import { Bindings } from './bindings'
 import { EditEmail } from './email'
 import { PasswordDialog } from './password'
@@ -232,9 +233,9 @@ export function Profile() {
               <dt>手机号</dt>
               <dd>{user.phone || '—'}</dd>
               <dt>加入时间</dt>
-              <dd>{user.join_time || '—'}</dd>
+              <dd>{displayTime(user.join_time)}</dd>
               <dt>最近登录</dt>
-              <dd>{user.last_login_time || '—'}</dd>
+              <dd>{displayTime(user.last_login_time)}</dd>
             </dl>
             <div className="mt-4 flex flex-wrap gap-2">
               <EditEmail />

@@ -11,6 +11,8 @@ import {
 } from '@/api/logs/online'
 import { DataTableColumnHeader } from '@/components/data-table/column-header'
 import { actionColumn, sortedFeatures } from '@/components/data-table/options'
+import { TextCell } from '@/components/data-table/text-cell'
+import { timeColumn } from '@/components/data-table/time-column'
 import { DataTableViewOptions } from '@/components/data-table/view-options'
 import {
   AlertDialog,
@@ -51,17 +53,22 @@ const columns = col.columns([
   col.accessor('nickname', { header: '昵称', size: 92, enableSorting: true }),
   col.accessor('ip', { header: 'IP 地址', size: 119, enableSorting: true }),
   col.accessor('browser', {
-    header: '登录设备',
-    size: 116,
+    header: '浏览器',
+    size: 122,
     enableSorting: true,
-    cell: ({ row }) => (
-      <span title={`${row.original.browser} · ${row.original.os}`}>
-        <span className="block truncate">{row.original.browser}</span>
-        <span className="block truncate text-xs text-muted-foreground">
-          {row.original.os}
-        </span>
-      </span>
-    ),
+    cell: ({ getValue }) => <TextCell value={getValue()} />,
+  }),
+  col.accessor('os', {
+    header: '操作系统',
+    size: 132,
+    enableSorting: true,
+    cell: ({ getValue }) => <TextCell value={getValue()} />,
+  }),
+  col.accessor('device', {
+    header: '设备',
+    size: 120,
+    enableSorting: true,
+    cell: ({ getValue }) => <TextCell value={getValue()} />,
   }),
   col.accessor('status', {
     header: '状态',
@@ -80,18 +87,12 @@ const columns = col.columns([
   }),
   col.accessor('last_login_time', {
     header: '登录时间',
-    cell: ({ getValue }) => (
-      <time className="table-time">{getValue() ?? '—'}</time>
-    ),
-    size: 173,
+    ...timeColumn,
     enableSorting: true,
   }),
   col.accessor('expire_time', {
     header: '过期时间',
-    cell: ({ getValue }) => (
-      <time className="table-time">{getValue() ?? '—'}</time>
-    ),
-    size: 173,
+    ...timeColumn,
     enableSorting: true,
   }),
   col.display(actionColumn),
@@ -106,7 +107,10 @@ export function Online() {
     queryFn: ({ signal }) => listSessions({ username }, signal),
   })
   const table = useTable({
-    initialState: { columnPinning: { start: [], end: ['actions'] } },
+    initialState: {
+      columnVisibility: { os: false, device: false, expire_time: false },
+      columnPinning: { start: [], end: ['actions'] },
+    },
     features,
     columns,
     data: query.data ?? [],
@@ -222,44 +226,47 @@ export function Online() {
                           key={cell.id}
                           className="sticky-end text-right"
                         >
-                          <AlertDialog>
-                            <AlertDialogTrigger asChild>
-                              <Button
-                                type="button"
-                                size="sm"
-                                variant="destructive-ghost"
-                                disabled={current || kick.isPending}
-                                aria-description={
-                                  current ? '不能撤销当前会话' : undefined
-                                }
-                              >
-                                {row.status === 1 ? '强制下线' : '撤销会话'}
-                              </Button>
-                            </AlertDialogTrigger>
-                            <AlertDialogContent>
-                              <AlertDialogHeader>
-                                <AlertDialogTitle>
-                                  {row.status === 1 ? '强制下线' : '撤销会话'}
-                                </AlertDialogTitle>
-                                <AlertDialogDescription>{`确定要撤销 ${row.username} 在 ${row.ip} 的会话吗？`}</AlertDialogDescription>
-                              </AlertDialogHeader>
-                              <AlertDialogFooter>
-                                <AlertDialogCancel>取消</AlertDialogCancel>
-                                <AlertDialogAction
-                                  variant="destructive"
-                                  disabled={current || kick.isPending}
-                                  onClick={() =>
-                                    kick.mutate({
-                                      id: row.id,
-                                      session_uuid: row.session_uuid,
-                                    })
-                                  }
+                          {current ? (
+                            <span className="inline-flex min-h-8 items-center px-3 text-muted-foreground">
+                              当前会话
+                            </span>
+                          ) : (
+                            <AlertDialog>
+                              <AlertDialogTrigger asChild>
+                                <Button
+                                  type="button"
+                                  size="sm"
+                                  variant="destructive-ghost"
+                                  disabled={kick.isPending}
                                 >
                                   {row.status === 1 ? '强制下线' : '撤销会话'}
-                                </AlertDialogAction>
-                              </AlertDialogFooter>
-                            </AlertDialogContent>
-                          </AlertDialog>
+                                </Button>
+                              </AlertDialogTrigger>
+                              <AlertDialogContent>
+                                <AlertDialogHeader>
+                                  <AlertDialogTitle>
+                                    {row.status === 1 ? '强制下线' : '撤销会话'}
+                                  </AlertDialogTitle>
+                                  <AlertDialogDescription>{`确定要撤销 ${row.username} 在 ${row.ip} 的会话吗？`}</AlertDialogDescription>
+                                </AlertDialogHeader>
+                                <AlertDialogFooter>
+                                  <AlertDialogCancel>取消</AlertDialogCancel>
+                                  <AlertDialogAction
+                                    variant="destructive"
+                                    disabled={kick.isPending}
+                                    onClick={() =>
+                                      kick.mutate({
+                                        id: row.id,
+                                        session_uuid: row.session_uuid,
+                                      })
+                                    }
+                                  >
+                                    {row.status === 1 ? '强制下线' : '撤销会话'}
+                                  </AlertDialogAction>
+                                </AlertDialogFooter>
+                              </AlertDialogContent>
+                            </AlertDialog>
+                          )}
                         </TableCell>
                       ) : (
                         <TableCell
@@ -272,11 +279,6 @@ export function Online() {
                           }
                         >
                           <table.FlexRender cell={cell} />
-                          {current && cell.column.id === 'status' && (
-                            <span className="mt-1 block text-xs text-muted-foreground">
-                              当前会话
-                            </span>
-                          )}
                         </TableCell>
                       ),
                     )}

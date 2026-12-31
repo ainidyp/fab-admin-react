@@ -142,8 +142,22 @@ function ScheduleForm({
             )}
           </form.Field>
 
-          {choices.isError && (
-            <p role="alert">{responseErrorMessage(choices.error)}</p>
+          {choices.isLoadingError && (
+            <div
+              role="alert"
+              className="flex flex-wrap items-center gap-2 text-destructive"
+            >
+              任务列表加载失败，仍可手动输入任务。
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                title={responseErrorMessage(choices.error)}
+                onClick={() => void choices.refetch()}
+              >
+                重试
+              </Button>
+            </div>
           )}
           <div className="grid gap-4 sm:grid-cols-2">
             <form.Field name="type">
@@ -320,8 +334,8 @@ function ScheduleForm({
                       onChange={(e) => field.handleChange(e.target.value)}
                     >
                       <option value="none">不过期</option>
-                      <option value="until">指定时间</option>
-                      <option value="seconds">指定秒数</option>
+                      <option value="until">指定截止时间</option>
+                      <option value="seconds">按秒设置</option>
                     </NativeSelect>
                   </Field>
                 )}
@@ -330,7 +344,7 @@ function ScheduleForm({
                 <form.Field name="expire_time">
                   {(field) => (
                     <Field>
-                      <FieldLabel htmlFor={field.name}>结束时间</FieldLabel>
+                      <FieldLabel htmlFor={field.name}>截止时间</FieldLabel>
                       <Input
                         id={field.name}
                         type="datetime-local"

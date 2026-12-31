@@ -16,6 +16,7 @@ import {
 import { DataTableColumnHeader } from '@/components/data-table/column-header'
 import { actionColumn, pagedOptions } from '@/components/data-table/options'
 import { DataTablePagination } from '@/components/data-table/pagination'
+import { TextCell } from '@/components/data-table/text-cell'
 import { DataTableViewOptions } from '@/components/data-table/view-options'
 import {
   AlertDialog,
@@ -52,6 +53,7 @@ const col = createColumnHelper<typeof features, Scope>()
 const columns = col.columns([
   col.accessor('name', {
     header: '范围名称',
+    cell: ({ getValue }) => <TextCell value={getValue()} />,
     size: 212,
     minSize: 116,
     enableHiding: false,

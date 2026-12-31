@@ -14,7 +14,7 @@ const departmentSchema = z.object({
   leader: z.nullish(z.string()),
   phone: z.nullish(z.string()),
   email: z.nullish(z.string()),
-  sort: z.number(),
+  sort: z._default(z.number(), 0),
   get children(): z.ZodMiniOptional<
     z.ZodMiniNullable<z.ZodMiniArray<typeof departmentSchema>>
   > {

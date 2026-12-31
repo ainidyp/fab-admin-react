@@ -162,7 +162,7 @@ function RoleForm({
                   field.handleChange(checked === true)
                 }
               />
-              启用数据范围过滤
+              按数据范围过滤
             </FieldLabel>
           )}
         </form.Field>

@@ -5,7 +5,6 @@ import {
   useMutation,
   useQuery,
 } from '@tanstack/react-query'
-import { X } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { toast } from 'sonner'
 import { scopeOptions } from '@/api/system/data-scope'
@@ -48,7 +47,7 @@ function Choices({
   action: UseMutationResult<unknown, Error, Id[]>
 }) {
   const { id } = role
-  const title = `${role.name} · 数据范围`
+  const title = `${role.name} · 范围授权`
   const choices = useQuery(scopeOptions)
   const selected = useQuery({
     queryKey: [...rolesKey, id, 'scopes'],
@@ -141,23 +140,7 @@ function Choices({
                   >
                     {field.state.value.map((id) => {
                       const name = labels.get(id)
-                      return (
-                        <ComboboxChip key={id} showRemove={false}>
-                          {name}
-                          <BaseCombobox.ChipRemove
-                            aria-label={`移除${name}`}
-                            render={
-                              <Button
-                                type="button"
-                                size="icon-xs"
-                                variant="ghost"
-                              />
-                            }
-                          >
-                            <X className="size-3" />
-                          </BaseCombobox.ChipRemove>
-                        </ComboboxChip>
-                      )
+                      return <ComboboxChip key={id}>{name}</ComboboxChip>
                     })}
                     <ComboboxChipsInput
                       aria-label="数据范围"
@@ -226,7 +209,7 @@ export function ScopeGrants({ role }: { role: Role }) {
     >
       <DialogTrigger asChild>
         <Button type="button" variant="ghost" size="sm">
-          数据范围
+          范围授权
         </Button>
       </DialogTrigger>
       {open && <Choices role={role} action={action} />}

@@ -7,6 +7,8 @@ import {
   DialogTitle,
   DialogTrigger,
 } from '@/components/ui/dialog'
+import { displayTime } from '@/utils/date-time'
+import { formatElapsed } from '@/utils/duration'
 export function Details({ log }: { log: Log }) {
   return (
     <Dialog>
@@ -22,8 +24,8 @@ export function Details({ log }: { log: Log }) {
 
         <div className="dialog-body">
           <dl className="detail-list">
-            <dt>时间</dt>
-            <dd>{log.opera_time || '—'}</dd>
+            <dt>操作时间</dt>
+            <dd>{displayTime(log.opera_time)}</dd>
             <dt>IP 地址</dt>
             <dd>{log.ip || '—'}</dd>
             <dt>位置</dt>
@@ -37,7 +39,13 @@ export function Details({ log }: { log: Log }) {
                 '—'}
             </dd>
             <dt>结果</dt>
-            <dd>{log.msg || '—'}</dd>
+            <dd>{log.status === 1 ? '成功' : '失败'}</dd>
+            {log.msg && (
+              <>
+                <dt>说明</dt>
+                <dd>{log.msg}</dd>
+              </>
+            )}
             <dt>操作</dt>
             <dd>{log.title || '—'}</dd>
             <dt>请求</dt>
@@ -45,7 +53,7 @@ export function Details({ log }: { log: Log }) {
             <dt>响应码</dt>
             <dd>{log.code ?? '—'}</dd>
             <dt>耗时</dt>
-            <dd>{`${log.cost_time} ms`}</dd>
+            <dd>{formatElapsed(log.cost_time)}</dd>
             <dt>追踪 ID</dt>
             <dd>{log.trace_id || '—'}</dd>
             <dt>参数</dt>

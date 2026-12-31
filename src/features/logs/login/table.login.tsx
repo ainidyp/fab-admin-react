@@ -11,6 +11,7 @@ import {
 } from '@tanstack/react-table'
 import type { Log } from '@/api/logs/login'
 import { actionColumn, pagedOptions } from '@/components/data-table/options'
+import { timeColumn } from '@/components/data-table/time-column'
 import { Badge } from '@/components/ui/badge'
 
 export const features = tableFeatures({
@@ -68,10 +69,7 @@ export const columns = col.columns([
   }),
   col.accessor('login_time', {
     header: '登录时间',
-    cell: ({ getValue }) => (
-      <time className="table-time">{getValue() ?? '—'}</time>
-    ),
-    size: 188,
+    ...timeColumn,
     enableSorting: true,
     sortDescFirst: true,
   }),

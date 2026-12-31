@@ -5,7 +5,8 @@ import {
   functionalUpdate,
   useTable,
 } from '@tanstack/react-table'
-import { Search, Trash2 } from 'lucide-react'
+import { Ellipsis, Search } from 'lucide-react'
+import { useRef, useState } from 'react'
 import { toast } from 'sonner'
 import {
   deleteSchedule,
@@ -20,6 +21,8 @@ import { recordsKey } from '@/api/scheduler/record'
 import { DataTableColumnHeader } from '@/components/data-table/column-header'
 import { actionColumn, pagedOptions } from '@/components/data-table/options'
 import { DataTablePagination } from '@/components/data-table/pagination'
+import { TextCell } from '@/components/data-table/text-cell'
+import { timeColumn } from '@/components/data-table/time-column'
 import { DataTableViewOptions } from '@/components/data-table/view-options'
 import {
   AlertDialog,
@@ -30,10 +33,15 @@ import {
   AlertDialogFooter,
   AlertDialogHeader,
   AlertDialogTitle,
-  AlertDialogTrigger,
 } from '@/components/ui/alert-dialog'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu'
 import { Empty } from '@/components/ui/empty'
 import { Input } from '@/components/ui/input'
 import { NativeSelect } from '@/components/ui/native-select'
@@ -48,7 +56,8 @@ import {
 import { usePermissions } from '@/hooks/use-session'
 import { responseErrorMessage } from '@/lib/http/schema'
 import { textValue } from '@/utils/search'
-import { periodLabel } from './display.manage'
+import { ScheduleDetails } from './details.manage'
+import { periodLabel, scheduleType } from './display.manage'
 import { ScheduleEditor } from './form.manage'
 
 const features = pagedOptions.features
@@ -56,28 +65,29 @@ const col = createColumnHelper<typeof features, Schedule>()
 const columns = col.columns([
   col.accessor('name', {
     header: '任务名称',
-    size: 208,
+    size: 190,
     enableHiding: false,
     enableSorting: true,
-    cell: ({ row, getValue }) => (
-      <span title={row.original.task ?? undefined}>{getValue()}</span>
-    ),
+    cell: ({ getValue }) => <TextCell value={getValue()} />,
+  }),
+  col.accessor('type', {
+    header: '调度类型',
+    size: 108,
+    enableSorting: true,
+    cell: ({ getValue }) => scheduleType(getValue()),
   }),
   col.accessor(periodLabel, {
-    header: '调度周期',
-    size: 151,
+    header: '调度配置',
+    size: 184,
     id: 'period',
-    cell: ({ row, getValue }) => (
-      <span
-        title={
-          row.original.type === 1
-            ? (row.original.crontab ?? undefined)
-            : undefined
-        }
-      >
-        {getValue()}
-      </span>
-    ),
+    cell: ({ row, getValue }) =>
+      row.original.type === 1 ? (
+        <TextCell value={getValue()}>
+          <code>{getValue()}</code>
+        </TextCell>
+      ) : (
+        getValue()
+      ),
   }),
   col.accessor('status', {
     header: '状态',
@@ -99,14 +109,11 @@ const columns = col.columns([
   }),
   col.accessor('last_run_time', {
     header: '上次执行',
-    cell: ({ getValue }) => (
-      <time className="table-time">{getValue() ?? '—'}</time>
-    ),
-    size: 177,
+    ...timeColumn,
     enableSorting: true,
   }),
+  col.display(actionColumn),
 ])
-const withActions = [...columns, col.display(actionColumn)]
 
 const route = getRouteApi('/_admin/scheduler/manage')
 export function Scheduler() {
@@ -123,11 +130,10 @@ export function Scheduler() {
   const run = can('sys:task:exec'),
     edit = can('sys:task:edit'),
     del = can('sys:task:del')
-  const hasActions = run || edit || del
   const table = useTable({
     ...pagedOptions,
     features,
-    columns: hasActions ? withActions : columns,
+    columns,
     data: query.data?.items ?? [],
     pageCount: query.data?.total_pages,
     rowCount: query.data?.total ?? 0,
@@ -259,109 +265,38 @@ export function Scheduler() {
             <TableBody>
               {table.getRowModel().rows.map((entry) => {
                 const row = entry.original
-                const action = row.status ? '停用' : '启用'
+                const actions: Command[] = []
+                if (run)
+                  actions.push({
+                    label: '立即执行',
+                    submit: () => execute.mutate(row.id),
+                  })
+                if (edit)
+                  actions.push({
+                    label: row.status ? '停用' : '启用',
+                    destructive: !!row.status,
+                    submit: () => toggle.mutate(row.id),
+                  })
+                if (del)
+                  actions.push({
+                    label: '删除',
+                    destructive: true,
+                    submit: () => remove.mutate(row.id),
+                  })
                 return (
                   <TableRow key={entry.id}>
                     {entry.getVisibleCells().map((cell) =>
                       cell.column.getIsPinned() === 'end' ? (
                         <TableCell key={cell.id} className="sticky-end">
                           <div className="table-actions">
+                            <ScheduleDetails row={row} />
                             {edit && <ScheduleEditor row={row} />}
-                            {run && (
-                              <AlertDialog>
-                                <AlertDialogTrigger asChild>
-                                  <Button
-                                    type="button"
-                                    variant="ghost"
-                                    size="sm"
-                                    disabled={busy}
-                                  >
-                                    立即执行
-                                  </Button>
-                                </AlertDialogTrigger>
-                                <AlertDialogContent>
-                                  <AlertDialogHeader>
-                                    <AlertDialogTitle>
-                                      立即执行
-                                    </AlertDialogTitle>
-                                    <AlertDialogDescription>{`确定要立即执行「${row.name}」吗？`}</AlertDialogDescription>
-                                  </AlertDialogHeader>
-                                  <AlertDialogFooter>
-                                    <AlertDialogCancel>取消</AlertDialogCancel>
-                                    <AlertDialogAction
-                                      onClick={() => execute.mutate(row.id)}
-                                    >
-                                      立即执行
-                                    </AlertDialogAction>
-                                  </AlertDialogFooter>
-                                </AlertDialogContent>
-                              </AlertDialog>
-                            )}
-                            {edit && (
-                              <AlertDialog>
-                                <AlertDialogTrigger asChild>
-                                  <Button
-                                    type="button"
-                                    size="sm"
-                                    variant="ghost"
-                                    disabled={busy}
-                                  >
-                                    {action}
-                                  </Button>
-                                </AlertDialogTrigger>
-                                <AlertDialogContent>
-                                  <AlertDialogHeader>
-                                    <AlertDialogTitle>{`${action}定时任务`}</AlertDialogTitle>
-                                    <AlertDialogDescription>{`确定要${action}「${row.name}」吗？`}</AlertDialogDescription>
-                                  </AlertDialogHeader>
-                                  <AlertDialogFooter>
-                                    <AlertDialogCancel>取消</AlertDialogCancel>
-                                    <AlertDialogAction
-                                      variant={
-                                        row.status ? 'destructive' : 'default'
-                                      }
-                                      disabled={busy}
-                                      onClick={() => toggle.mutate(row.id)}
-                                    >
-                                      {action}
-                                    </AlertDialogAction>
-                                  </AlertDialogFooter>
-                                </AlertDialogContent>
-                              </AlertDialog>
-                            )}
-                            {del && (
-                              <AlertDialog>
-                                <AlertDialogTrigger asChild>
-                                  <Button
-                                    type="button"
-                                    variant="destructive-ghost"
-                                    size="icon-sm"
-                                    aria-label="删除"
-                                    title="删除"
-                                    disabled={busy}
-                                  >
-                                    <Trash2 />
-                                  </Button>
-                                </AlertDialogTrigger>
-                                <AlertDialogContent>
-                                  <AlertDialogHeader>
-                                    <AlertDialogTitle>
-                                      删除定时任务
-                                    </AlertDialogTitle>
-                                    <AlertDialogDescription>{`确定要删除「${row.name}」吗？`}</AlertDialogDescription>
-                                  </AlertDialogHeader>
-                                  <AlertDialogFooter>
-                                    <AlertDialogCancel>取消</AlertDialogCancel>
-                                    <AlertDialogAction
-                                      variant="destructive"
-                                      disabled={busy}
-                                      onClick={() => remove.mutate(row.id)}
-                                    >
-                                      删除
-                                    </AlertDialogAction>
-                                  </AlertDialogFooter>
-                                </AlertDialogContent>
-                              </AlertDialog>
+                            {actions.length > 0 && (
+                              <ScheduleCommands
+                                name={row.name}
+                                actions={actions}
+                                busy={busy}
+                              />
                             )}
                           </div>
                         </TableCell>
@@ -387,6 +322,107 @@ export function Scheduler() {
         </div>
       )}
       <DataTablePagination table={table} />
+    </>
+  )
+}
+
+type Command = {
+  label: '立即执行' | '启用' | '停用' | '删除'
+  destructive?: boolean
+  submit: () => void
+}
+
+function ScheduleCommands({
+  name,
+  actions,
+  busy,
+}: {
+  name: string
+  actions: Command[]
+  busy: boolean
+}) {
+  const [selected, setSelected] = useState<Command['label']>()
+  const trigger = useRef<HTMLButtonElement>(null)
+  const command = actions.find((item) => item.label === selected)
+  const first = actions[0]
+  return (
+    <>
+      {actions.length === 1 ? (
+        <Button
+          ref={trigger}
+          type="button"
+          size="sm"
+          variant={first.destructive ? 'destructive-ghost' : 'ghost'}
+          disabled={busy}
+          onClick={() => setSelected(first.label)}
+        >
+          {first.label}
+        </Button>
+      ) : (
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
+            <Button
+              ref={trigger}
+              type="button"
+              size="icon-sm"
+              variant="ghost"
+              disabled={busy}
+              aria-label="更多操作"
+            >
+              <Ellipsis />
+            </Button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent
+            align="end"
+            onCloseAutoFocus={(event) => {
+              if (command) event.preventDefault()
+            }}
+          >
+            {actions.map((item) => (
+              <DropdownMenuItem
+                key={item.label}
+                variant={item.destructive ? 'destructive' : 'default'}
+                disabled={busy}
+                onSelect={() => setSelected(item.label)}
+              >
+                {item.label}
+              </DropdownMenuItem>
+            ))}
+          </DropdownMenuContent>
+        </DropdownMenu>
+      )}
+      {command && (
+        <AlertDialog
+          open
+          onOpenChange={(open) => {
+            if (!open) setSelected(undefined)
+          }}
+        >
+          <AlertDialogContent
+            onCloseAutoFocus={(event) => {
+              event.preventDefault()
+              trigger.current?.focus()
+            }}
+          >
+            <AlertDialogHeader>
+              <AlertDialogTitle>{command.label}定时任务</AlertDialogTitle>
+              <AlertDialogDescription className="wrap-anywhere">
+                确定要{command.label}「{name}」吗？
+              </AlertDialogDescription>
+            </AlertDialogHeader>
+            <AlertDialogFooter>
+              <AlertDialogCancel>取消</AlertDialogCancel>
+              <AlertDialogAction
+                variant={command.destructive ? 'destructive' : 'default'}
+                disabled={busy}
+                onClick={command.submit}
+              >
+                {command.label}
+              </AlertDialogAction>
+            </AlertDialogFooter>
+          </AlertDialogContent>
+        </AlertDialog>
+      )}
     </>
   )
 }

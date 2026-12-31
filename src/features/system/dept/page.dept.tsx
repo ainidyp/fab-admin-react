@@ -19,6 +19,7 @@ import {
 import { userListKey } from '@/api/system/user'
 import { DataTableColumnHeader } from '@/components/data-table/column-header'
 import { actionColumn, columnFeatures } from '@/components/data-table/options'
+import { TextCell } from '@/components/data-table/text-cell'
 import { DataTableViewOptions } from '@/components/data-table/view-options'
 import {
   AlertDialog,
@@ -83,7 +84,7 @@ const columns = col.columns([
           <span className="size-6 shrink-0" />
         )}
 
-        <span className="truncate">{getValue()}</span>
+        <TextCell value={getValue()} />
       </div>
     ),
   }),

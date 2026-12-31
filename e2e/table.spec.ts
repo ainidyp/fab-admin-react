@@ -18,7 +18,7 @@ test.beforeEach(async ({ page }) => {
   await page.addInitScript(() =>
     localStorage.setItem('fba-admin.session', 'table-test'),
   )
-  await page.route('**/api/**', (route) => {
+  await page.route('**/api/v1/**', (route) => {
     const req = route.request()
     const ok = (data: unknown) =>
       route.fulfill({ json: { code: 200, msg: '', data } })

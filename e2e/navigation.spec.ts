@@ -71,7 +71,7 @@ test('多级菜单、面包屑、页签上下文与受控内嵌入口', async ({
       contentType: 'text/html; charset=utf-8',
     }),
   )
-  await page.route('**/api/**', (route) => {
+  await page.route('**/api/v1/**', (route) => {
     const values: Record<string, unknown> = {
       '/api/v1/auth/refresh': {
         access_token: 'mock',

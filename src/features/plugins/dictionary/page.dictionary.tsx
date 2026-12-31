@@ -54,7 +54,12 @@ const columns = col.columns([
     enableHiding: false,
     enableSorting: true,
   }),
-  col.accessor('code', { header: '字典编码', size: 174, enableSorting: true }),
+  col.accessor('code', {
+    header: '字典编码',
+    cell: ({ getValue }) => <TextCell value={getValue()} />,
+    size: 174,
+    enableSorting: true,
+  }),
   col.accessor('remark', {
     cell: ({ getValue }) => <TextCell value={getValue()} />,
     header: '备注',

@@ -165,6 +165,7 @@ async function backend(page: Page, admin = true) {
       {
         id: 7,
         session_uuid: 'older-session',
+        device: 'PC',
         username: 'sample',
         nickname: '示例',
         ip: '127.0.0.1',
@@ -180,7 +181,7 @@ async function backend(page: Page, admin = true) {
   await page.addInitScript(() =>
     localStorage.setItem('fba-admin.session', 'test-session'),
   )
-  await page.route('**/api/**', (route) => {
+  await page.route('**/api/v1/**', (route) => {
     const r = route.request()
     const u = new URL(r.url())
     const path = u.pathname.slice('/api/v1'.length)
@@ -303,7 +304,7 @@ test('编辑角色只提交一次，保存期间禁止关闭，失败后可取�
   const dialog = page.getByRole('dialog')
   const name = dialog.getByLabel('角色名称')
   await name.fill('审计')
-  await dialog.getByRole('checkbox', { name: '启用数据范围过滤' }).uncheck()
+  await dialog.getByRole('checkbox', { name: '按数据范围过滤' }).uncheck()
   await button(page, '保存').click()
   try {
     await expect(button(page, '提交中…')).toBeDisabled()
@@ -373,7 +374,10 @@ test('批量接口区分参数数组、主键列表和调度动作', async ({ pa
     ['/scheduler/manage', '立即执行'],
   ]) {
     await page.goto(url)
-    await button(page, label).click()
+    if (url === '/scheduler/manage') {
+      await button(page, '更多操作').click()
+      await page.getByRole('menuitem', { name: label }).click()
+    } else await button(page, label).click()
     await page
       .getByRole('alertdialog')
       .getByRole('button', { name: label })
@@ -394,7 +398,7 @@ test('保存规则与间隔任务', async ({ page }) => {
   await modal.getByLabel('规则名称').fill('本用户')
   await choose(page, '模型', '用户')
   await choose(page, '字段', '编号')
-  await modal.getByLabel('规则值').fill('1')
+  await modal.getByLabel('比较值').fill('1')
   await save(page)
   expect(writes[0]).toMatchObject({
     path: '/sys/data-rules',
@@ -746,16 +750,19 @@ test('编辑菜单时排除下级，新增按钮只提交按钮字段', async ({
     },
   ])
 })
-test('角色只取消可见范围，保留其他已授予的编号', async ({ page }) => {
-  const { writes } = await backend(page)
+test('窄屏可移除长名称范围，保留其他已授予的编号', async ({ page }) => {
+  const { writes, replies } = await backend(page)
+  const name = '跨区域运营与售后服务数据查阅和部门审批管理员'
+  replies['/sys/data-scopes/all'] = [{ id: 3, name }]
+  await page.setViewportSize({ width: 320, height: 720 })
   await page.goto('/system/role')
-  await button(page, '数据范围').click()
+  await button(page, '范围授权').click()
   const dialog = page.getByRole('dialog')
-  await dialog
-    .locator('[data-slot=combobox-chip]')
-    .filter({ hasText: '全部部门' })
-    .getByRole('button')
-    .click()
+  const remove = dialog.getByRole('button', { name: `移除${name}` })
+  await expect(remove).toBeInViewport()
+  const chips = dialog.locator('[data-slot=combobox-chips]')
+  expect(await chips.evaluate((el) => el.scrollWidth - el.clientWidth)).toBe(0)
+  await remove.click()
   await save(page)
   expect(writes).toMatchObject([
     { path: '/sys/roles/4/scopes', method: 'PUT', data: { scope_ids: [17] } },
@@ -903,7 +910,8 @@ test('用户重置密码直接可用且仅提交一次，危险操作保留确�
     { path: '/sys/users/2/password', method: 'PUT' },
   ])
   await page.goto('/scheduler/manage')
-  await button(page, '停用').click()
+  await button(page, '更多操作').click()
+  await page.getByRole('menuitem', { name: '停用' }).click()
   await page
     .getByRole('alertdialog')
     .getByRole('button', { name: '停用' })
@@ -984,7 +992,8 @@ test('概览耗时取自最近操作，图表和行数一致', async ({ page }) 
   replies['/logs/opera'] = result([
     {
       id: 1,
-      title: '角色信息',
+      title: '角色信息与跨部门业务数据访问权限调整',
+      username: 'alice',
       opera_time: '2026-01-01 14:42:56',
       cost_time: 123,
       status: 1,
@@ -1006,6 +1015,53 @@ test('概览耗时取自最近操作，图表和行数一致', async ({ page }) 
   await expect(chart.getByText('2026-01-01 14:42:55 · 用户信息')).toBeVisible()
   await expect(chart.getByText(/耗时\s*:\s*67 ms/)).toBeVisible()
   await expect(page.getByText('失败', { exact: true })).toBeVisible()
+  const item = page.locator('tbody tr').first()
+  await expect(item).not.toContainText('alice')
+  await page.setViewportSize({ width: 320, height: 720 })
+  await expect(item.getByText('14:42:56')).toBeVisible()
+  const content = page.locator('main > div').last()
+  expect(await content.evaluate((el) => el.scrollWidth - el.clientWidth)).toBe(
+    0,
+  )
+  await item.getByText(/角色信息/).click()
+  await expect(page.getByRole('dialog')).toContainText('操作人：alice')
+  await expect(page.getByRole('dialog')).toContainText(
+    '角色信息与跨部门业务数据访问权限调整',
+  )
+})
+
+test('日志详情按状态显示结果，说明按需显示，耗时与列表一致', async ({
+  page,
+}) => {
+  const { replies } = await backend(page)
+  replies['/logs/opera'] = result([
+    {
+      id: 1,
+      title: '更新资料',
+      username: 'sample',
+      status: 0,
+      msg: '操作未完成',
+      opera_time: '2026-12-31 12:00:00',
+      path: '/profile',
+      method: 'PUT',
+      code: '400',
+      trace_id: 'abc',
+      cost_time: 1234,
+    },
+  ])
+  await page.goto('/log/login')
+  await button(page, '详情').click()
+  const dialog = page.getByRole('dialog')
+  await expect(dialog.locator('dt:has-text("结果") + dd')).toHaveText('成功')
+  await expect(dialog.getByText('说明', { exact: true })).toHaveCount(0)
+  await page.goto('/log/opera')
+  await expect(page.locator('tbody')).toContainText('1.23 s')
+  await button(page, '详情').click()
+  await expect(dialog.locator('dt:has-text("结果") + dd')).toHaveText('失败')
+  await expect(dialog.locator('dt:has-text("说明") + dd')).toHaveText(
+    '操作未完成',
+  )
+  await expect(dialog.locator('dt:has-text("耗时") + dd')).toHaveText('1.23 s')
 })
 
 test('邮箱验证码和保存使用当前输入，取消不提交', async ({ page }) => {
@@ -1063,8 +1119,32 @@ test('插件安装按来源使用 Git 参数或 ZIP 文件', async ({ page }) =>
   expect(requests[1].body).toContain('filename="demo.zip"')
 })
 
-test('排序值和执行次数为零时保留数字，普通空值显示占位', async ({ page }) => {
-  await backend(page)
+test('省略排序和调度选项时使用接口默认值，已返回的零值保留', async ({
+  page,
+}) => {
+  const { replies } = await backend(page)
+  replies['/sys/depts'] = [{ id: 7, name: '研发部', status: 1 }]
+  replies['/sys/menus'] = [
+    {
+      id: 10,
+      title: '管理',
+      name: 'System',
+      type: 0,
+      status: 1,
+      display: 1,
+      cache: 0,
+    },
+  ]
+  replies['/schedulers'] = result([
+    {
+      id: 12,
+      name: '同步',
+      type: 1,
+      task: 'sync',
+      status: 1,
+      total_run_count: 0,
+    },
+  ])
   await page.goto('/system/dept')
   const department = page.locator('tbody tr').first().locator('td')
   await expect(department.nth(1)).toHaveText('—')
@@ -1075,8 +1155,14 @@ test('排序值和执行次数为零时保留数字，普通空值显示占位',
   ).toHaveText('0')
   await page.goto('/scheduler/manage')
   const task = page.locator('tbody tr').first().locator('td')
-  await expect(task.nth(3)).toHaveText('0')
-  await expect(task.nth(4)).toHaveText('—')
+  await expect(task.nth(1)).toHaveText('Cron')
+  await expect(task.nth(2)).toHaveText('* * * * *')
+  await expect(task.nth(4)).toHaveText('0')
+  await expect(task.nth(5)).toHaveText('—')
+  await button(page, '编辑').click()
+  await expect(
+    page.getByRole('checkbox', { name: '仅执行一次' }),
+  ).not.toBeChecked()
 })
 test('切换参数键保留未提交的值和开关编码', async ({ page }) => {
   const { writes } = await backend(page)
@@ -1291,6 +1377,35 @@ test('用户筛选按部门 ID 查询，重置后清空选择', async ({ page })
     .toMatch(/7/)
   await button(page, '重置').click()
   await expect(dept).toHaveValue('')
+})
+
+test('部门读取失败可以单独重试，并保留已选条件和未提交输入', async ({
+  page,
+}) => {
+  const { reads, writes } = await backend(page)
+  await page.route('**/api/v1/sys/depts', (route) => route.abort(), {
+    times: 1,
+  })
+  const users = page.waitForRequest(
+    (req) => new URL(req.url()).pathname === '/api/v1/sys/users',
+  )
+  await page.goto('/system/user?dept=7')
+  expect(new URL((await users).url()).searchParams.get('dept')).toBe('7')
+  const committed = page.url()
+  const username = page.getByRole('searchbox', { name: '用户名' })
+  await username.fill('alice')
+  await button(page, '部门加载失败，重试').click()
+  const dept = page.getByRole('combobox', { name: '部门' })
+  await expect(dept).toHaveValue('研发部')
+  await expect(username).toHaveValue('alice')
+  await button(page, '清除选择').click()
+  await expect(dept).toHaveValue('')
+  await button(page, '展开或收起选项').click()
+  await expect(page.getByRole('option', { name: '研发部' })).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(page).toHaveURL(committed)
+  expect(reads.filter((path) => path === '/sys/users')).toHaveLength(1)
+  expect(writes).toHaveLength(0)
 })
 
 test('用户表列设置固定用户名，拖动普通列后顺序与行内容一致', async ({
@@ -1510,10 +1625,10 @@ test('按钮类型保留禁用的新增下级，当前会话只能查看状态',
   await page.route('**/ws/**', (route) => route.abort())
   await page.goto('/log/online')
   const row = page.locator('tbody tr').first()
-  await expect(row.getByRole('cell').last().getByRole('button')).toBeDisabled()
-  await expect(row.getByRole('cell').last()).not.toContainText('当前会话')
-  await expect(row.getByRole('cell').filter({ hasText: '离线' })).toContainText(
-    '当前会话',
+  await expect(row.getByRole('cell').last().getByRole('button')).toHaveCount(0)
+  await expect(row.getByRole('cell').last()).toHaveText('当前会话')
+  await expect(row.getByRole('cell').filter({ hasText: '离线' })).toHaveText(
+    '离线',
   )
   expect(writes).toHaveLength(0)
 })
@@ -1665,4 +1780,231 @@ test('菜单查询按已提交条件取数，重置后恢复完整菜单树', as
   await page.goForward()
   await expect(title).toHaveValue('')
   await expect(status).toHaveValue('')
+})
+
+test('角色未授权菜单、范围未关联规则时可打开编辑，空项不影响已有规则', async ({
+  page,
+}) => {
+  const { replies, writes } = await backend(page)
+  replies['/sys/roles'] = result([{ id: 4, name: '运营', status: 1 }])
+  replies['/sys/roles/4/menus'] = null
+  await page.goto('/system/role')
+  await expect(page.getByRole('cell', { name: '开启' })).toBeVisible()
+  await button(page, '菜单授权').click()
+  const dialog = page.getByRole('dialog')
+  await expect(dialog.getByRole('checkbox', { name: '管理' })).not.toBeChecked()
+  await button(page, '取消').click()
+
+  replies['/sys/data-scopes/3/rules'] = { id: 3, name: '全部部门', status: 1 }
+  await page.goto('/system/data-scope')
+  await button(page, '关联规则').click()
+  await expect(dialog.getByRole('combobox')).toBeVisible()
+  await expect(
+    dialog.getByRole('button', { name: '移除部门规则' }),
+  ).toHaveCount(0)
+  await button(page, '取消').click()
+  replies['/sys/data-scopes/3/rules'] = { rules: [null, { id: 5 }] }
+  await page.reload()
+  await button(page, '关联规则').click()
+  await expect(
+    dialog.getByRole('button', { name: '移除部门规则' }),
+  ).toBeVisible()
+  await save(page)
+  expect(writes).toMatchObject([
+    { path: '/sys/data-scopes/3/rules', data: { rule_ids: [5] } },
+  ])
+})
+
+test('插件变更状态读取失败时保留列表，重试只刷新变更状态', async ({ page }) => {
+  const { replies, reads } = await backend(page)
+  replies['/sys/plugins/changed'] = true
+  await page.route('**/api/v1/sys/plugins/changed', (route) => route.abort(), {
+    times: 1,
+  })
+  await page.goto('/system/plugin')
+  await expect(page.locator('tbody')).toContainText('example')
+  await expect(page.getByRole('alert')).toContainText('无法读取插件变更状态')
+  await button(page, '重试').click()
+  await expect(page.getByText('插件有变更，请重启后端服务。')).toBeVisible()
+  expect(reads.filter((path) => path === '/sys/plugins')).toHaveLength(1)
+})
+
+test('在线和当前会话使用同一行高，设备信息可独立切换', async ({ page }) => {
+  const { replies, writes } = await backend(page)
+  const session = {
+    id: 1,
+    username: 'sample',
+    nickname: '示例',
+    browser: 'Chrome',
+    os: 'Windows',
+    device: 'PC',
+    ip: '127.0.0.1',
+    status: 1,
+    last_login_time: '2026-12-31T17:08:09+08:00',
+    expire_time: '2027-01-01 08:00:00',
+  }
+  replies['/monitors/sessions'] = [
+    { ...session, session_uuid: 'test-session-id' },
+    { ...session, session_uuid: 'other' },
+  ]
+  await page.setViewportSize({ width: 390, height: 800 })
+  await page.goto('/log/online')
+  const rows = page.locator('tbody tr')
+  await expect(rows).toHaveCount(2)
+  await expect(rows.first().locator('td').last()).toHaveText('当前会话')
+  await expect(
+    rows.last().getByRole('button', { name: '强制下线' }),
+  ).toBeEnabled()
+  await expect(rows.first().getByText('在线', { exact: true })).toBeVisible()
+  await expect(rows.first().locator('time')).toHaveText('2026-12-31 17:08:09')
+  await expect(rows.first().locator('time')).toHaveCSS('white-space', 'nowrap')
+  const heights = await rows.evaluateAll((nodes) =>
+    nodes.map((n) => n.clientHeight),
+  )
+  expect(heights[0]).toBe(heights[1])
+  await button(page, '列设置').click()
+  for (const name of ['操作系统', '设备', '过期时间']) {
+    const checkbox = page.getByRole('checkbox', { name, exact: true })
+    await expect(checkbox).not.toBeChecked()
+    await checkbox.click()
+  }
+  await page.keyboard.press('Escape')
+  await expect(rows.first().getByText('PC', { exact: true })).toBeVisible()
+  await expect(rows.first().getByText('Windows')).toBeVisible()
+  expect(writes).toHaveLength(0)
+})
+
+test('只读账号查看定时任务详情不加载编辑选项或写入', async ({ page }) => {
+  const { replies, writes, reads } = await backend(page, false)
+  replies['/schedulers'] = result([
+    {
+      id: 9,
+      task: 'daily.rollup',
+      type: 1,
+      crontab: '0 8 * * 1-5',
+      name: '汇总',
+      status: 1,
+      total_run_count: 0,
+      one_off: true,
+      args: ['0007'],
+      kwargs: { m: 0 },
+      queue: 'events',
+      expire_seconds: 0,
+    },
+  ])
+  await page.setViewportSize({ width: 320, height: 720 })
+  await page.goto('/scheduler/manage')
+  const row = page.locator('tbody tr')
+  await expect(row).toContainText('0 8 * * 1-5')
+  await expect(row).not.toContainText('星期')
+  await expect(row.locator('td').last().getByRole('button')).toHaveCount(1)
+  const before = reads.slice()
+  await button(page, '详情').click()
+  const sheet = page.getByRole('dialog', { name: '任务详情' })
+  for (const value of [
+    'daily.rollup',
+    '0 8 * * 1-5',
+    '星期一至星期五',
+    '0 秒',
+    '0007',
+    '"m": 0',
+    'events',
+  ])
+    await expect(sheet).toContainText(value)
+  await page.keyboard.press('Escape')
+  await expect(sheet).toBeHidden()
+  expect(reads).toEqual(before)
+  expect(writes).toHaveLength(0)
+})
+
+test('单项执行权限直接操作，多项菜单取消后不提交', async ({ page }) => {
+  const { replies, writes } = await backend(page, false)
+  replies['/sys/users/me'] = {
+    ...(replies['/sys/users/me'] as object),
+    is_staff: true,
+  }
+  replies['/auth/codes'] = ['sys:task:exec']
+  await page.goto('/scheduler/manage')
+  await expect(button(page, '立即执行')).toBeEnabled()
+  await expect(button(page, '更多操作')).toHaveCount(0)
+  await expect(button(page, '编辑')).toHaveCount(0)
+  replies['/auth/codes'] = ['sys:task:exec', 'sys:task:del']
+  await page.reload()
+  await button(page, '更多操作').press('Enter')
+  await expect(page.getByRole('menuitem')).toHaveCount(2)
+  await page.getByRole('menuitem', { name: '删除' }).click()
+  await page
+    .getByRole('alertdialog')
+    .getByRole('button', { name: '取消' })
+    .click()
+  await expect(button(page, '更多操作')).toBeFocused()
+  expect(writes).toHaveLength(0)
+})
+
+test('数据规则展示原始值和编码，编辑保留操作符和变量', async ({ page }) => {
+  const { replies, writes } = await backend(page)
+  const key = `\${dept_id}`
+  const value = `${key},0007`
+  const input = {
+    name: '所属部门',
+    model: 'User',
+    column: 'id',
+    operator: 1,
+    expression: 7,
+    value,
+  }
+  replies['/sys/data-rules'] = result([{ id: 1, ...input }])
+  replies['/sys/data-rules/value-template-variables'] = [
+    { key, comment: '当前用户部门 ID' },
+  ]
+  await page.goto('/system/data-rule')
+  const row = page.locator('tbody tr')
+  await expect(row.locator('td')).toHaveText([
+    '所属部门',
+    'OR',
+    '用户',
+    '编号',
+    'NOT IN',
+    value,
+    '编辑',
+  ])
+  await row.getByText('用户', { exact: true }).click()
+  await expect(page.getByRole('dialog')).toContainText('User')
+  await page.keyboard.press('Escape')
+  await expect(page.getByRole('dialog')).toBeHidden()
+  await row.getByText(value, { exact: true }).click()
+  await expect(page.getByRole('dialog')).toContainText('当前用户部门 ID')
+  await page.keyboard.press('Escape')
+  await expect(page.getByRole('dialog')).toBeHidden()
+  await button(page, '编辑').click()
+  await expect(page.getByLabel('操作符', { exact: true })).toHaveValue('7')
+  await expect(page.getByLabel('比较值', { exact: true })).toHaveValue(value)
+  await save(page)
+  expect(writes).toMatchObject([{ path: '/sys/data-rules/1', data: input }])
+})
+
+test('执行记录保留任务全名，详情区分空值、字符串和结构化参数', async ({
+  page,
+}) => {
+  const { replies } = await backend(page)
+  replies['/task-results'] = result(
+    ['east', 'west'].map((region, index) => ({
+      id: index + 1,
+      name: `${region}.inventory.sync`,
+      task_id: region,
+      status: 'SUCCESS',
+      args: null,
+      kwargs: { retry: false },
+      result: '已完成',
+    })),
+  )
+  await page.goto('/scheduler/record')
+  const rows = page.locator('tbody tr')
+  await expect(rows.first()).toContainText('east.inventory.sync')
+  await expect(rows.last()).toContainText('west.inventory.sync')
+  await rows.first().getByRole('button', { name: '详情' }).click()
+  const details = page.getByRole('dialog')
+  await expect(details.locator('dt:has-text("位置参数") + dd')).toHaveText('—')
+  await expect(details.locator('pre')).toContainText('"retry": false')
+  await expect(details.locator('dt:has-text("结果") + dd')).toHaveText('已完成')
 })

@@ -1,14 +1,14 @@
 import type { Descriptor, Rule } from '@/api/system/data-rule'
 export const expressions = [
-  '等于',
-  '不等于',
-  '大于',
-  '大于等于',
-  '小于',
-  '小于等于',
-  '包含于',
-  '不包含于',
-]
+  { symbol: '=', label: '等于' },
+  { symbol: '≠', label: '不等于' },
+  { symbol: '>', label: '大于' },
+  { symbol: '≥', label: '大于等于' },
+  { symbol: '<', label: '小于' },
+  { symbol: '≤', label: '小于等于' },
+  { symbol: 'IN', label: '属于集合' },
+  { symbol: 'NOT IN', label: '不属于集合' },
+] as const
 
 const models: Record<string, string> = {
   __ALL__: '全部模型',
@@ -42,7 +42,7 @@ const fields: Record<string, string> = {
   dept_id: '部门 ID',
   parent_id: '上级 ID',
   is_superuser: '超级管理员',
-  is_staff: '后台操作',
+  is_staff: '后台操作权限',
   is_multi_login: '多端登录',
   status: '状态',
   created_time: '创建时间',
@@ -58,21 +58,13 @@ export function fieldName(key: string) {
   return Object.hasOwn(fields, key) ? fields[key] : key
 }
 
-export function describeValue(rule: Rule, variables: Descriptor[]) {
-  function label(value: string) {
-    if (
-      rule.model === 'User' &&
-      ['is_superuser', 'is_staff', 'is_multi_login'].includes(rule.column)
-    ) {
-      if (value === '1' || value === 'true') return '是'
-      if (value === '0' || value === 'false') return '否'
-    }
-    return variables.find((item) => item.key === value)?.comment || value
-  }
-  return rule.expression === 6 || rule.expression === 7
-    ? rule.value
-        .split(',')
-        .map((item) => label(item.trim()))
-        .join('、')
-    : label(rule.value)
+export function variableNotes(rule: Rule, variables: Descriptor[]) {
+  const values =
+    rule.expression === 6 || rule.expression === 7
+      ? rule.value.split(',').map((value) => value.trim())
+      : [rule.value]
+  return variables
+    .filter(({ key, comment }) => comment && values.includes(key))
+    .map(({ key, comment }) => `${key} · ${comment}`)
+    .join('\n')
 }

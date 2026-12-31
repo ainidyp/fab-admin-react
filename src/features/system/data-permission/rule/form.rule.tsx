@@ -227,15 +227,15 @@ function RuleForm({
             <form.Field name="operator">
               {(field) => (
                 <Field>
-                  <FieldLabel htmlFor={field.name}>条件关系</FieldLabel>
+                  <FieldLabel htmlFor={field.name}>逻辑关系</FieldLabel>
                   <NativeSelect
                     id={field.name}
                     name={field.name}
                     value={field.state.value}
                     onChange={(e) => field.handleChange(Number(e.target.value))}
                   >
-                    <option value="0">且</option>
-                    <option value="1">或</option>
+                    <option value="0">且（AND）</option>
+                    <option value="1">或（OR）</option>
                   </NativeSelect>
                 </Field>
               )}
@@ -243,16 +243,16 @@ function RuleForm({
             <form.Field name="expression">
               {(field) => (
                 <Field>
-                  <FieldLabel htmlFor={field.name}>表达式</FieldLabel>
+                  <FieldLabel htmlFor={field.name}>操作符</FieldLabel>
                   <NativeSelect
                     id={field.name}
                     name={field.name}
                     value={field.state.value}
                     onChange={(e) => field.handleChange(Number(e.target.value))}
                   >
-                    {expressions.map((text, index) => (
-                      <option key={text} value={index}>
-                        {text}
+                    {expressions.map(({ label, symbol }, index) => (
+                      <option key={symbol} value={index}>
+                        {label}（{symbol}）
                       </option>
                     ))}
                   </NativeSelect>
@@ -263,7 +263,7 @@ function RuleForm({
           <form.Field name="value">
             {(field) => (
               <Field>
-                <FieldLabel htmlFor={field.name}>规则值</FieldLabel>
+                <FieldLabel htmlFor={field.name}>比较值</FieldLabel>
                 <Input
                   id={field.name}
                   name={field.name}
@@ -277,6 +277,23 @@ function RuleForm({
               </Field>
             )}
           </form.Field>
+          {variables.isLoadingError && (
+            <div
+              role="alert"
+              className="flex flex-wrap items-center gap-2 text-destructive"
+            >
+              模板变量加载失败，仍可手动输入比较值。
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                title={responseErrorMessage(variables.error)}
+                onClick={() => void variables.refetch()}
+              >
+                重试
+              </Button>
+            </div>
+          )}
           {variables.data?.length ? (
             <div className="flex flex-wrap gap-2">
               {variables.data.map((v) => (

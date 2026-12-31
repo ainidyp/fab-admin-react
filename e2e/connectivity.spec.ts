@@ -219,6 +219,9 @@ test('侧栏与主题跨登录保留，页签只属于当前会话', async ({ pa
   await stubSession(page)
   await signIn(page, '/profile')
   await page.getByRole('button', { name: '收起侧栏' }).click()
+  expect(
+    (await page.context().cookies()).map(({ name }) => name),
+  ).not.toContain('sidebar_state')
   await page.getByRole('button', { name: '切换主题' }).click()
   await page.getByRole('menuitemradio', { name: '深色' }).click()
   await page.reload()

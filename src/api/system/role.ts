@@ -13,7 +13,7 @@ const roleSchema = z.object({
   id: idSchema,
   name: z.string(),
   status: z.number(),
-  is_filter_scopes: z.boolean(),
+  is_filter_scopes: z._default(z.boolean(), true),
   remark: z.nullish(z.string()),
 })
 export type Role = z.infer<typeof roleSchema>
@@ -54,9 +54,9 @@ const grant = z.object({
   },
 })
 export async function getRoleMenuIds(role: Id, signal: AbortSignal) {
-  const menus = z
-    .array(grant)
-    .parse(await authenticated(`${path}/${role}/menus`, { signal }))
+  const data = await authenticated(`${path}/${role}/menus`, { signal })
+  if (data === null) return []
+  const menus = z.array(grant).parse(data)
   return flattenTree(menus).map(({ node }) => node.id)
 }
 export async function getRoleScopes(role: Id, signal: AbortSignal) {

@@ -15,7 +15,9 @@ pnpm install --frozen-lockfile
 pnpm dev
 ```
 
-打开终端显示的地址。登录页可独立打开。联调时，[Vite](vite.config.ts) 将 `/api`、`/ws/socket.io` 和 `/static/upload` 转发到 `http://127.0.0.1:8000`。
+打开终端显示的地址。登录页可独立打开。联调时，[Vite](vite.config.ts) 将 `/api`、`/ws/socket.io` 和 `/static/upload` 转发到 `http://127.0.0.1:8001`。
+
+本地接口文档见 [Swagger UI](http://127.0.0.1:8001/docs)，接口定义见 [OpenAPI](http://127.0.0.1:8001/openapi)。
 
 可在 `.env.local` 中设置 `VITE_APP_TITLE`，示例见 [.env.example](.env.example)。第三方登录回调路径为 `/oauth2/callback`，绑定后返回 `/profile`。
 

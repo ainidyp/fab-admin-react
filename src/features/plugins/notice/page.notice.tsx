@@ -11,6 +11,7 @@ import { deleteNotice, listNotices, type Notice } from '@/api/plugins/notice'
 import { DataTableColumnHeader } from '@/components/data-table/column-header'
 import { actionColumn, pagedOptions } from '@/components/data-table/options'
 import { DataTablePagination } from '@/components/data-table/pagination'
+import { timeColumn } from '@/components/data-table/time-column'
 import { DataTableViewOptions } from '@/components/data-table/view-options'
 import {
   AlertDialog,
@@ -78,7 +79,7 @@ const columns = col.columns([
   }),
   col.accessor('created_time', {
     header: '创建时间',
-    size: 190,
+    ...timeColumn,
     enableSorting: true,
   }),
   col.display(actionColumn),
@@ -235,7 +236,7 @@ export function Notices() {
                             <Dialog>
                               <DialogTrigger asChild>
                                 <Button type="button" size="sm" variant="ghost">
-                                  查看
+                                  详情
                                 </Button>
                               </DialogTrigger>
                               <DialogContent

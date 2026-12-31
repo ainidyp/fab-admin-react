@@ -13,7 +13,9 @@ export const scopeSearch = z.object({
 const scope = z.object({ id: idSchema, name: z.string(), status: z.number() })
 export type Scope = z.infer<typeof scope>
 const scopes = pageOf(scope)
-const assignedRules = z.object({ rules: z.array(z.object({ id: idSchema })) })
+const assignedRules = z.object({
+  rules: z._default(z.array(z.nullable(z.object({ id: idSchema }))), []),
+})
 export async function listScopes(
   params: z.infer<typeof scopeSearch>,
   signal: AbortSignal,
@@ -26,7 +28,7 @@ export async function scopeRules(id: Id, signal: AbortSignal) {
   const { rules } = assignedRules.parse(
     await authenticated(`/sys/data-scopes/${id}/rules`, { signal }),
   )
-  return rules.map((rule) => rule.id)
+  return rules.flatMap((rule) => (rule ? [rule.id] : []))
 }
 export const assignRules = (id: Id, ids: Id[]) =>
   authenticated(`/sys/data-scopes/${id}/rules`, {

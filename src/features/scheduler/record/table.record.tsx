@@ -12,6 +12,7 @@ import {
 import type { RecordRow } from '@/api/scheduler/record'
 import { actionColumn, pagedOptions } from '@/components/data-table/options'
 import { TextCell } from '@/components/data-table/text-cell'
+import { timeColumn } from '@/components/data-table/time-column'
 import { Badge } from '@/components/ui/badge'
 
 // 分页和查询范围由后端决定。表格的行模型只处理当前已经取得的数据。
@@ -41,9 +42,9 @@ export const columns = col.columns([
   col.accessor('name', {
     enableSorting: true,
     header: '任务名称',
-    size: 144,
+    size: 204,
     enableHiding: false,
-    cell: (ctx) => ctx.getValue()?.split('.').at(-1) || '—',
+    cell: ({ getValue }) => <TextCell value={getValue()} />,
   }),
   col.accessor('status', {
     enableSorting: true,
@@ -85,18 +86,15 @@ export const columns = col.columns([
   }),
   col.accessor('worker', { header: '执行节点', size: 180 }),
   col.accessor('retries', {
-    header: '重试',
-    size: 78,
+    header: '重试次数',
+    size: 106,
     enableSorting: true,
     sortDescFirst: true,
   }),
-  col.accessor((r) => r.date_done ?? undefined, {
+  col.accessor((r: RecordRow) => r.date_done ?? undefined, {
     header: '完成时间',
-    cell: ({ getValue }) => (
-      <time className="table-time">{getValue() ?? '—'}</time>
-    ),
     id: 'date_done',
-    size: 182,
+    ...timeColumn,
     enableSorting: true,
     sortDescFirst: true,
     sortUndefined: 'last',

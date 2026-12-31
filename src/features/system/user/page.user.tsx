@@ -240,32 +240,45 @@ function UserFilters() {
       </filters.Field>
       <div className="min-w-28 flex-1 *:w-full @lg:max-w-36 @3xl:max-w-48">
         <filters.Field name="dept">
-          {(field) => (
-            <Combobox
-              items={departments}
-              name="dept"
-              value={field.state.value}
-              onValueChange={(id) => field.handleChange(id)}
-            >
-              <ComboboxInput
-                aria-label="部门"
-                showClear
-                placeholder="全部部门"
-              />
-              <ComboboxContent className="pointer-events-auto min-w-52">
-                <ComboboxEmpty>无匹配项</ComboboxEmpty>
-                <ComboboxList>
-                  {({ node, level }) => (
-                    <ComboboxItem key={node.id} value={String(node.id)}>
-                      <span style={{ paddingInlineStart: level * 16 }}>
-                        {node.name}
-                      </span>
-                    </ComboboxItem>
-                  )}
-                </ComboboxList>
-              </ComboboxContent>
-            </Combobox>
-          )}
+          {(field) =>
+            depts.isLoadingError ? (
+              <Button
+                type="button"
+                variant="outline"
+                className="px-2"
+                title={responseErrorMessage(depts.error)}
+                onClick={() => void depts.refetch()}
+              >
+                部门加载失败，重试
+              </Button>
+            ) : (
+              <Combobox
+                items={departments}
+                name="dept"
+                disabled={depts.isPending}
+                value={field.state.value}
+                onValueChange={(id) => field.handleChange(id)}
+              >
+                <ComboboxInput
+                  aria-label="部门"
+                  showClear
+                  placeholder={depts.isPending ? '正在加载部门…' : '全部部门'}
+                />
+                <ComboboxContent className="pointer-events-auto min-w-52">
+                  <ComboboxEmpty>无匹配项</ComboboxEmpty>
+                  <ComboboxList>
+                    {({ node, level }) => (
+                      <ComboboxItem key={node.id} value={String(node.id)}>
+                        <span style={{ paddingInlineStart: level * 16 }}>
+                          {node.name}
+                        </span>
+                      </ComboboxItem>
+                    )}
+                  </ComboboxList>
+                </ComboboxContent>
+              </Combobox>
+            )
+          }
         </filters.Field>
       </div>
       <div className="min-w-28 flex-1 *:w-full @lg:max-w-48 @lg:min-w-0 @lg:flex-none">

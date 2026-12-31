@@ -13,3 +13,9 @@ export function formatDuration(text: string) {
   )
   return duration.format(values) || '0 秒'
 }
+
+export function formatElapsed(ms: number) {
+  return ms >= 1000
+    ? `${Number((ms / 1000).toFixed(2))} s`
+    : `${Number(ms.toFixed(1))} ms`
+}

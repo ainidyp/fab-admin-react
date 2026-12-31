@@ -13,7 +13,9 @@ import {
 import type { Log } from '@/api/logs/operation'
 import { actionColumn, pagedOptions } from '@/components/data-table/options'
 import { TextCell } from '@/components/data-table/text-cell'
+import { timeColumn } from '@/components/data-table/time-column'
 import { Badge } from '@/components/ui/badge'
+import { formatElapsed } from '@/utils/duration'
 
 export const features = tableFeatures({
   ...pagedOptions.features,
@@ -79,21 +81,12 @@ export const columns = col.columns([
     sortDescFirst: true,
     cell: (ctx) => {
       const ms = ctx.getValue()
-      return (
-        <span title={`${ms} ms`}>
-          {ms >= 1000
-            ? `${Number((ms / 1000).toFixed(2))} s`
-            : `${Number(ms.toFixed(1))} ms`}
-        </span>
-      )
+      return <span title={`${ms} ms`}>{formatElapsed(ms)}</span>
     },
   }),
   col.accessor('opera_time', {
     header: '操作时间',
-    cell: ({ getValue }) => (
-      <time className="table-time">{getValue() ?? '—'}</time>
-    ),
-    size: 186,
+    ...timeColumn,
     enableSorting: true,
     sortDescFirst: true,
   }),

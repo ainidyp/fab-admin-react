@@ -7,6 +7,7 @@ import { recentOperations } from '@/api/logs/operation'
 import { schedulesTotal } from '@/api/scheduler/manage'
 import { rolesTotal } from '@/api/system/role'
 import { usersTotal } from '@/api/system/user'
+import { TextCell } from '@/components/data-table/text-cell'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
@@ -27,6 +28,7 @@ import {
 } from '@/components/ui/table'
 import { useSession } from '@/hooks/use-session'
 import { responseErrorMessage } from '@/lib/http/schema'
+import { displayTime } from '@/utils/date-time'
 
 const metrics = [
   {
@@ -77,20 +79,25 @@ function Total({ metric }: { metric: (typeof metrics)[number] }) {
     </Link>
   )
 }
-const clock = new Intl.DateTimeFormat('zh-CN', {
-  hour: '2-digit',
-  minute: '2-digit',
-  second: '2-digit',
-  hourCycle: 'h23',
-})
-const day = new Intl.DateTimeFormat('zh-CN', {
-  month: '2-digit',
-  day: '2-digit',
-})
-function operationTime(value: string, format = clock) {
-  const date = new Date(value.replace(' ', 'T'))
-  if (Number.isNaN(date.getTime())) return format === clock ? value : ''
-  return format.format(date)
+function operationTime(value: string) {
+  return displayTime(value).replace(/^\d{4}-\d{2}-\d{2} /, '')
+}
+
+function RecentTime({ value }: { value: string }) {
+  const full = displayTime(value)
+  const [date, time] = full.split(' ')
+  return (
+    <TextCell value={full}>
+      {time ? (
+        <>
+          <span className="max-sm:hidden">{date.slice(5)} </span>
+          {time}
+        </>
+      ) : (
+        full
+      )}
+    </TextCell>
+  )
 }
 function Operations() {
   const query = useQuery(recentOperations)
@@ -115,17 +122,17 @@ function Operations() {
       ) : !query.data.length ? (
         <Empty>暂无数据</Empty>
       ) : (
-        <div className="grid gap-4 xl:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
+        <div className="grid grid-cols-1 gap-4 xl:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
           <Card>
             <CardHeader>
               <CardTitle>最近操作耗时</CardTitle>
             </CardHeader>
-            <CardContent>
+            <CardContent className="flex flex-1">
               <ChartContainer
                 config={{
                   cost_time: { label: '耗时 (ms)', color: 'var(--chart-1)' },
                 }}
-                className="aspect-auto h-56 w-full xl:h-[28rem]"
+                className="aspect-auto min-h-56 w-full"
                 aria-label="最近操作耗时（毫秒）"
               >
                 <BarChart
@@ -136,7 +143,7 @@ function Operations() {
                   <CartesianGrid vertical={false} />
                   <XAxis
                     dataKey="opera_time"
-                    tickFormatter={(value: string) => operationTime(value)}
+                    tickFormatter={operationTime}
                     tickLine={false}
                     axisLine={false}
                     interval="preserveStartEnd"
@@ -184,36 +191,27 @@ function Operations() {
               </CardTitle>
             </CardHeader>
             <CardContent>
-              <Table>
+              <Table className="table-fixed">
                 <TableHeader>
                   <TableRow>
                     <TableHead>操作</TableHead>
-                    <TableHead>时间</TableHead>
-                    <TableHead>结果</TableHead>
+                    <TableHead className="w-20 sm:w-36">时间</TableHead>
+                    <TableHead className="w-16 text-right">结果</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
                   {query.data.map((r) => (
                     <TableRow key={r.id}>
-                      <TableCell
-                        className="max-w-44 py-2 max-sm:max-w-32"
-                        title={r.title ?? undefined}
-                      >
-                        <div className="truncate">{r.title || '—'}</div>
-                        <div className="truncate text-xs text-muted-foreground">
-                          {r.username || '—'}
-                        </div>
+                      <TableCell className="py-2">
+                        <TextCell
+                          value={r.title || '—'}
+                          description={`操作人：${r.username || '—'}`}
+                        />
                       </TableCell>
-                      <TableCell
-                        className="py-2 tabular-nums"
-                        title={r.opera_time}
-                      >
-                        <span className="max-sm:hidden">
-                          {operationTime(r.opera_time, day)}{' '}
-                        </span>
-                        {operationTime(r.opera_time)}
+                      <TableCell className="py-2 tabular-nums">
+                        <RecentTime value={r.opera_time} />
                       </TableCell>
-                      <TableCell>
+                      <TableCell className="text-right">
                         <Badge
                           variant="outline"
                           className={

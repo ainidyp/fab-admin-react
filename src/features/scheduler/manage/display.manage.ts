@@ -14,10 +14,14 @@ export function describeCron(expression: string) {
   }
 }
 
+export function scheduleType(type: number) {
+  return type === 0 ? '固定间隔' : type === 1 ? 'Cron' : String(type)
+}
+
 export function periodLabel(row: Schedule) {
-  if (row.type === 1) return describeCron(row.crontab ?? '')
-  const unit = row.interval_period
-  return row.interval_every && unit
-    ? `每 ${row.interval_every} ${units[unit] ?? unit}`
+  if (row.type === 1) return row.crontab
+  const { interval_every: count, interval_period: unit } = row
+  return row.type === 0 && count != null && unit
+    ? `${count} ${units[unit] ?? unit}`
     : '—'
 }

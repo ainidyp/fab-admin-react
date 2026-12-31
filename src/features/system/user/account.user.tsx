@@ -43,6 +43,7 @@ import {
   TooltipTrigger,
 } from '@/components/ui/tooltip'
 import { usePermissions } from '@/hooks/use-session'
+import { displayTime } from '@/utils/date-time'
 
 function ResetPassword({ row }: { row: User }) {
   const [open, setOpen] = useState(false)
@@ -144,7 +145,7 @@ export function Details({ row, editable }: { row: User; editable: boolean }) {
   })
   const flags = [
     ['status', '账户', row.status === 1],
-    ['staff', '后台操作', row.is_staff],
+    ['staff', '后台操作权限', row.is_staff],
     ['superuser', '超级管理员', row.is_superuser],
     ['multi_login', '多端登录', row.is_multi_login],
   ] as const
@@ -164,6 +165,8 @@ export function Details({ row, editable }: { row: User; editable: boolean }) {
           <dl className="detail-list">
             <dt>昵称</dt>
             <dd>{row.nickname || '—'}</dd>
+            <dt>部门</dt>
+            <dd>{row.dept?.name || '—'}</dd>
             <dt>角色</dt>
             <dd>{row.roles.map((r) => r.name).join('、') || '—'}</dd>
             <dt>邮箱</dt>
@@ -171,9 +174,9 @@ export function Details({ row, editable }: { row: User; editable: boolean }) {
             <dt>手机号</dt>
             <dd>{row.phone || '—'}</dd>
             <dt>加入时间</dt>
-            <dd>{row.join_time}</dd>
+            <dd>{displayTime(row.join_time)}</dd>
             <dt>最近登录</dt>
-            <dd>{row.last_login_time || '—'}</dd>
+            <dd>{displayTime(row.last_login_time)}</dd>
           </dl>
           {flags.map(([key, label, active]) => (
             <div key={key} className="flex items-center justify-between gap-3">

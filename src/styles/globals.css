@@ -143,10 +143,6 @@
   @apply flex items-center justify-end @[56rem]/table:gap-1;
 }
 
-@utility table-time {
-  @apply inline-block min-w-[10.5ch] whitespace-normal tabular-nums @[56rem]/table:whitespace-nowrap;
-}
-
 @utility management-table {
   & td.sticky-end {
     @apply w-px py-1.5;
