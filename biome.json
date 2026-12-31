@@ -1,0 +1,220 @@
+{
+  "$schema": "./node_modules/@biomejs/biome/configuration_schema.json",
+  "files": {
+    "includes": [
+      "**",
+      "!!**/node_modules",
+      "!!dist",
+      "!!coverage",
+      "!!.cache",
+      "!!.tanstack",
+      "!!.vite",
+      "!!playwright-report",
+      "!!test-results",
+      "!!blob-report",
+      "!!src/routeTree.gen.ts",
+      "!!src/components/ui",
+      "!!src/hooks/use-mobile.ts",
+      "!!**/*.tsbuildinfo",
+      "!!pnpm-lock.yaml"
+    ]
+  },
+  "formatter": {
+    "enabled": true,
+    "indentStyle": "space",
+    "indentWidth": 2,
+    "lineWidth": 80,
+    "lineEnding": "lf"
+  },
+  "javascript": {
+    "formatter": {
+      "quoteStyle": "single",
+      "jsxQuoteStyle": "double",
+      "semicolons": "asNeeded",
+      "trailingCommas": "all",
+      "bracketSpacing": true,
+      "arrowParentheses": "always"
+    }
+  },
+  "json": {
+    "formatter": {
+      "enabled": true,
+      "trailingCommas": "none"
+    }
+  },
+  "markdown": {
+    "parser": {
+      "frontmatter": true
+    }
+  },
+  "html": {
+    "formatter": {
+      "enabled": true,
+      "selfCloseVoidElements": "always"
+    }
+  },
+  "css": {
+    "parser": {
+      "tailwindDirectives": true
+    },
+    "formatter": {
+      "enabled": true,
+      "quoteStyle": "single"
+    }
+  },
+  "tailwind": {
+    "stylesheet": "./src/styles/globals.css"
+  },
+  "linter": {
+    "enabled": true,
+    "domains": {
+      "react": "recommended"
+    },
+    "rules": {
+      "preset": "recommended",
+      "correctness": {
+        "noUnusedImports": "error",
+        "noUnusedVariables": "error",
+        "useHookAtTopLevel": "error",
+        "useExhaustiveDependencies": "error"
+      },
+      "style": {
+        "useImportType": "error",
+        "noNonNullAssertion": "warn"
+      },
+      "suspicious": {
+        "noExplicitAny": "error",
+        "noConsole": {
+          "level": "warn",
+          "options": {
+            "allow": ["warn", "error"]
+          }
+        }
+      },
+      "nursery": {
+        "useTanstackQueryExhaustiveDependencies": "error",
+        "useTanstackQueryStableQueryClient": "error",
+        "noTanstackQueryVoidQueryFn": "error",
+        "noTanstackQueryUnstableDeps": "warn",
+        "noTanstackQueryRestDestructuring": "warn",
+        "useTanstackQueryInfiniteQueryPropertyOrder": "warn",
+        "useTanstackQueryMutationPropertyOrder": "warn",
+        "useTailwindSortedClasses": "warn"
+      }
+    }
+  },
+  "assist": {
+    "actions": {
+      "source": {
+        "organizeImports": "on"
+      }
+    }
+  },
+  "overrides": [
+    {
+      "includes": ["src/**/*.tsx"],
+      "linter": {
+        "rules": {
+          "style": {
+            "useComponentExportOnlyModules": {
+              "level": "warn",
+              "options": {
+                "allowConstantExport": true,
+                "allowExportNames": ["Route"]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "includes": ["src/{lib,config,utils}/**/*.{ts,tsx}"],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "patterns": [
+                  {
+                    "group": [
+                      "@/app",
+                      "@/app/**",
+                      "@/routes",
+                      "@/routes/**",
+                      "@/components",
+                      "@/components/**",
+                      "@/features",
+                      "@/features/**",
+                      "@/stores",
+                      "@/stores/**"
+                    ],
+                    "message": "工具、配置和基础设施保持业务独立。"
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "includes": ["src/components/data-table/**/*.{ts,tsx}"],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "patterns": [
+                  {
+                    "group": [
+                      "@/app",
+                      "@/app/**",
+                      "@/routes",
+                      "@/routes/**",
+                      "@/features",
+                      "@/features/**",
+                      "@/stores",
+                      "@/stores/**",
+                      "@/components/layout",
+                      "@/components/layout/**"
+                    ],
+                    "message": "视觉组件不连接业务、布局或全局状态。"
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "includes": ["src/features/**/*.{ts,tsx}"],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "patterns": [
+                  {
+                    "group": [
+                      "@/app",
+                      "@/app/**",
+                      "@/routes",
+                      "@/routes/**",
+                      "@/components/layout",
+                      "@/components/layout/**"
+                    ],
+                    "message": "业务领域不能依赖应用装配、路由入口或全局布局。"
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    }
+  ]
+}
