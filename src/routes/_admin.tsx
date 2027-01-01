@@ -6,6 +6,7 @@ import {
   useMatches,
 } from '@tanstack/react-router'
 import { AdminLayout } from '@/components/layout/admin-layout'
+import { PagePending } from '@/components/layout/page-pending'
 import { SessionStatus } from '@/components/layout/session-status'
 import { SignOut } from '@/components/layout/sign-out'
 import { appTitle } from '@/config/config.env'
@@ -22,22 +23,28 @@ export const Route = createFileRoute('/_admin')({
     const session = useSession()
     // 匿名访问可回跳；已打开的工作区不能把查询条件带到其他会话。
     if (entrySession && entrySession !== sessionMarker())
-      return <Navigate replace to="/login" />
+      return (
+        <PagePending>
+          <Navigate replace to="/login" />
+        </PagePending>
+      )
     if (session.error || session.isPending)
       return <SessionStatus session={session} />
     if (!session.data) {
       const requested = findPage(path)?.path
       const frame = path?.match(/^\/embed\/(\d+)$/)?.[1]
       return (
-        <Navigate
-          replace
-          to="/login"
-          state={{ returnSearch: requested ? match?.search : undefined }}
-          search={{
-            redirect: requested === '/workspace' ? undefined : requested,
-            frame,
-          }}
-        />
+        <PagePending>
+          <Navigate
+            replace
+            to="/login"
+            state={{ returnSearch: requested ? match?.search : undefined }}
+            search={{
+              redirect: requested === '/workspace' ? undefined : requested,
+              frame,
+            }}
+          />
+        </PagePending>
       )
     }
     const { user, nav, sessionId } = session.data

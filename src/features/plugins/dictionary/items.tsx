@@ -13,11 +13,13 @@ import {
   dictionaryTitle,
   listItems,
 } from '@/api/plugins/dictionary'
+import { DataTableBody } from '@/components/data-table/body'
 import { DataTableColumnHeader } from '@/components/data-table/column-header'
 import { actionColumn, pagedOptions } from '@/components/data-table/options'
 import { DataTablePagination } from '@/components/data-table/pagination'
 import { TextCell } from '@/components/data-table/text-cell'
 import { DataTableViewOptions } from '@/components/data-table/view-options'
+import { QueryError } from '@/components/query-error'
 import {
   AlertDialog,
   AlertDialogAction,
@@ -31,19 +33,12 @@ import {
 } from '@/components/ui/alert-dialog'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
-import { Empty } from '@/components/ui/empty'
 import { Input } from '@/components/ui/input'
 import { NativeSelect } from '@/components/ui/native-select'
-import { Spinner } from '@/components/ui/spinner'
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHeader,
-  TableRow,
-} from '@/components/ui/table'
+import { Skeleton } from '@/components/ui/skeleton'
+import { Table, TableCell, TableHeader, TableRow } from '@/components/ui/table'
 import { usePermissions } from '@/hooks/use-session'
-import { type Id, responseErrorMessage } from '@/lib/http/schema'
+import type { Id } from '@/lib/http/schema'
 import { textValue } from '@/utils/search'
 import { ItemEditor } from './form.item'
 
@@ -163,16 +158,17 @@ export function Items({ id }: { id: Id }) {
     meta: { notifyError: true },
   })
   const lastPage = table.getPageCount() || 1
-  if (query.data && page > lastPage)
-    return (
-      <Navigate
-        replace
-        to="/plugins/dict"
-        search={{ ...parent, ...params, page: lastPage }}
-      />
-    )
+  const correctingPage = !!query.data && page > lastPage
+  const pending = query.isPending || correctingPage
   return (
     <>
+      {correctingPage && (
+        <Navigate
+          replace
+          to="/plugins/dict"
+          search={{ ...parent, ...params, page: lastPage }}
+        />
+      )}
       <Button
         type="button"
         className="mb-3"
@@ -186,22 +182,17 @@ export function Items({ id }: { id: Id }) {
         <ArrowLeft />
         数据字典
       </Button>
+      {title.isRefetchError && (
+        <QueryError error={title.error} onRetry={title.refetch} />
+      )}
       {title.isPending ? (
-        <Empty>
-          <Spinner />
-        </Empty>
-      ) : title.error ? (
-        <Empty role="alert">
-          {responseErrorMessage(title.error)}
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            onClick={() => void title.refetch()}
-          >
-            重试
-          </Button>
-        </Empty>
+        <Skeleton
+          className="mb-5 h-9 w-44"
+          role="status"
+          aria-label="正在加载字典"
+        />
+      ) : title.isLoadingError ? (
+        <QueryError error={title.error} onRetry={title.refetch} />
       ) : (
         <>
           <header className="mb-5 flex flex-wrap items-center justify-between gap-2">
@@ -265,103 +256,89 @@ export function Items({ id }: { id: Id }) {
             </form>
             <DataTableViewOptions table={table} />
           </div>
-          {query.isPending ? (
-            <Empty>
-              <Spinner />
-            </Empty>
-          ) : query.error ? (
-            <Empty role="alert">
-              {responseErrorMessage(query.error)}
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                onClick={() => void query.refetch()}
+          <div className="@container/table overflow-hidden rounded-md border">
+            <Table className="management-table">
+              <TableHeader>
+                <TableRow>
+                  {table.getFlatHeaders().map((header) => (
+                    <DataTableColumnHeader key={header.id} header={header} />
+                  ))}
+                </TableRow>
+              </TableHeader>
+              <DataTableBody
+                headers={table.getFlatHeaders()}
+                pending={pending}
+                paused={query.isPaused}
+                error={query.error}
+                onRetry={query.refetch}
               >
-                重试
-              </Button>
-            </Empty>
-          ) : !query.data?.items.length ? (
-            <Empty>暂无数据</Empty>
-          ) : (
-            <div className="@container/table overflow-hidden rounded-md border">
-              <Table className="management-table">
-                <TableHeader>
-                  <TableRow>
-                    {table.getFlatHeaders().map((header) => (
-                      <DataTableColumnHeader key={header.id} header={header} />
-                    ))}
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {table.getRowModel().rows.map((entry) => {
-                    const row = entry.original
-                    return (
-                      <TableRow key={entry.id}>
-                        {entry.getVisibleCells().map((cell) =>
-                          cell.column.getIsPinned() === 'end' ? (
-                            <TableCell key={cell.id} className="sticky-end">
-                              <div className="table-actions">
-                                {edit && <ItemEditor row={row} id={id} />}
-                                {del && (
-                                  <AlertDialog>
-                                    <AlertDialogTrigger asChild>
-                                      <Button
-                                        type="button"
-                                        variant="destructive-ghost"
-                                        size="icon-sm"
-                                        disabled={remove.isPending}
-                                        title="删除"
-                                        aria-label="删除"
+                {table.getRowModel().rows.map((entry) => {
+                  const row = entry.original
+                  return (
+                    <TableRow key={entry.id}>
+                      {entry.getVisibleCells().map((cell) =>
+                        cell.column.getIsPinned() === 'end' ? (
+                          <TableCell key={cell.id} className="sticky-end">
+                            <div className="table-actions">
+                              {edit && <ItemEditor row={row} id={id} />}
+                              {del && (
+                                <AlertDialog>
+                                  <AlertDialogTrigger asChild>
+                                    <Button
+                                      type="button"
+                                      variant="destructive-ghost"
+                                      size="icon-sm"
+                                      disabled={remove.isPending}
+                                      title="删除"
+                                      aria-label="删除"
+                                    >
+                                      <Trash2 />
+                                    </Button>
+                                  </AlertDialogTrigger>
+                                  <AlertDialogContent>
+                                    <AlertDialogHeader>
+                                      <AlertDialogTitle>
+                                        删除字典项
+                                      </AlertDialogTitle>
+                                      <AlertDialogDescription>{`确定要删除字典项「${row.label}」吗？`}</AlertDialogDescription>
+                                    </AlertDialogHeader>
+                                    <AlertDialogFooter>
+                                      <AlertDialogCancel>
+                                        取消
+                                      </AlertDialogCancel>
+                                      <AlertDialogAction
+                                        variant="destructive"
+                                        onClick={() => remove.mutate(row.id)}
                                       >
-                                        <Trash2 />
-                                      </Button>
-                                    </AlertDialogTrigger>
-                                    <AlertDialogContent>
-                                      <AlertDialogHeader>
-                                        <AlertDialogTitle>
-                                          删除字典项
-                                        </AlertDialogTitle>
-                                        <AlertDialogDescription>{`确定要删除字典项「${row.label}」吗？`}</AlertDialogDescription>
-                                      </AlertDialogHeader>
-                                      <AlertDialogFooter>
-                                        <AlertDialogCancel>
-                                          取消
-                                        </AlertDialogCancel>
-                                        <AlertDialogAction
-                                          variant="destructive"
-                                          onClick={() => remove.mutate(row.id)}
-                                        >
-                                          删除
-                                        </AlertDialogAction>
-                                      </AlertDialogFooter>
-                                    </AlertDialogContent>
-                                  </AlertDialog>
-                                )}
-                              </div>
-                            </TableCell>
-                          ) : (
-                            <TableCell
-                              key={cell.id}
-                              style={{ maxWidth: cell.column.getSize() }}
-                              title={
-                                typeof cell.getValue() === 'string'
-                                  ? String(cell.getValue())
-                                  : undefined
-                              }
-                            >
-                              <table.FlexRender cell={cell} />
-                            </TableCell>
-                          ),
-                        )}
-                      </TableRow>
-                    )
-                  })}
-                </TableBody>
-              </Table>
-            </div>
-          )}
-          <DataTablePagination table={table} />
+                                        删除
+                                      </AlertDialogAction>
+                                    </AlertDialogFooter>
+                                  </AlertDialogContent>
+                                </AlertDialog>
+                              )}
+                            </div>
+                          </TableCell>
+                        ) : (
+                          <TableCell
+                            key={cell.id}
+                            style={{ maxWidth: cell.column.getSize() }}
+                            title={
+                              typeof cell.getValue() === 'string'
+                                ? String(cell.getValue())
+                                : undefined
+                            }
+                          >
+                            <table.FlexRender cell={cell} />
+                          </TableCell>
+                        ),
+                      )}
+                    </TableRow>
+                  )
+                })}
+              </DataTableBody>
+            </Table>
+          </div>
+          <DataTablePagination table={table} pending={pending} />
         </>
       )}
     </>

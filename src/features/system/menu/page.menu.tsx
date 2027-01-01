@@ -16,6 +16,7 @@ import {
   menusKey,
   systemMenus,
 } from '@/api/system/menu'
+import { DataTableBody } from '@/components/data-table/body'
 import { DataTableColumnHeader } from '@/components/data-table/column-header'
 import { actionColumn, columnFeatures } from '@/components/data-table/options'
 import { TextCell } from '@/components/data-table/text-cell'
@@ -33,24 +34,15 @@ import {
 } from '@/components/ui/alert-dialog'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
-import { Empty } from '@/components/ui/empty'
 import { Input } from '@/components/ui/input'
 import { NativeSelect } from '@/components/ui/native-select'
-import { Spinner } from '@/components/ui/spinner'
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHeader,
-  TableRow,
-} from '@/components/ui/table'
+import { Table, TableCell, TableHeader, TableRow } from '@/components/ui/table'
 import {
   Tooltip,
   TooltipContent,
   TooltipTrigger,
 } from '@/components/ui/tooltip'
 import { usePermissions } from '@/hooks/use-session'
-import { responseErrorMessage } from '@/lib/http/schema'
 import { menuIcon } from '@/navigation/icons'
 import { resolveMenuTitle } from '@/navigation/menu'
 import { textValue } from '@/utils/search'
@@ -235,128 +227,112 @@ export function Menus() {
         </form>
         <DataTableViewOptions table={table} />
       </div>
-      {query.isPending ? (
-        <Empty>
-          <Spinner />
-        </Empty>
-      ) : query.error ? (
-        <Empty role="alert">
-          {responseErrorMessage(query.error)}
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            onClick={() => void query.refetch()}
+      <div className="@container/table overflow-hidden rounded-md border">
+        <Table className="management-table">
+          <TableHeader>
+            <TableRow>
+              {table.getFlatHeaders().map((header) => (
+                <DataTableColumnHeader
+                  key={header.id}
+                  header={header}
+                  pageOnly={false}
+                />
+              ))}
+            </TableRow>
+          </TableHeader>
+          <DataTableBody
+            headers={table.getFlatHeaders()}
+            pending={query.isPending}
+            paused={query.isPaused}
+            error={query.error}
+            onRetry={query.refetch}
           >
-            重试
-          </Button>
-        </Empty>
-      ) : !query.data?.length ? (
-        <Empty>暂无数据</Empty>
-      ) : (
-        <div className="@container/table overflow-hidden rounded-md border">
-          <Table className="management-table">
-            <TableHeader>
-              <TableRow>
-                {table.getFlatHeaders().map((header) => (
-                  <DataTableColumnHeader
-                    key={header.id}
-                    header={header}
-                    pageOnly={false}
-                  />
-                ))}
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {table.getRowModel().rows.map((entry) => {
-                const node = entry.original
-                const title = resolveMenuTitle(node.title, node.path)
-                return (
-                  <TableRow key={entry.id}>
-                    {entry.getVisibleCells().map((cell) =>
-                      cell.column.getIsPinned() === 'end' ? (
-                        <TableCell key={cell.id} className="sticky-end">
-                          <div className="table-actions">
-                            {edit && <MenuEditor row={node} />}
-                            {add &&
-                              (node.type === 2 ? (
-                                <Tooltip>
-                                  <TooltipTrigger asChild>
-                                    <span className="inline-flex">
-                                      <Button
-                                        type="button"
-                                        size="sm"
-                                        variant="ghost"
-                                        disabled
-                                        aria-description="按钮类型不能新增下级"
-                                      >
-                                        新增下级
-                                      </Button>
-                                    </span>
-                                  </TooltipTrigger>
-                                  <TooltipContent>
-                                    按钮类型不能新增下级
-                                  </TooltipContent>
-                                </Tooltip>
-                              ) : (
-                                <MenuEditor parent={node.id} />
-                              ))}
-                            {del && (
-                              <AlertDialog>
-                                <AlertDialogTrigger asChild>
-                                  <Button
-                                    type="button"
-                                    size="icon-sm"
-                                    variant="destructive-ghost"
-                                    disabled={remove.isPending}
-                                    title="删除"
-                                    aria-label="删除"
-                                  >
-                                    <Trash2 />
-                                  </Button>
-                                </AlertDialogTrigger>
-                                <AlertDialogContent>
-                                  <AlertDialogHeader>
-                                    <AlertDialogTitle>
-                                      删除菜单
-                                    </AlertDialogTitle>
-                                    <AlertDialogDescription>{`确定要删除菜单「${title}」吗？`}</AlertDialogDescription>
-                                  </AlertDialogHeader>
-                                  <AlertDialogFooter>
-                                    <AlertDialogCancel>取消</AlertDialogCancel>
-                                    <AlertDialogAction
-                                      variant="destructive"
-                                      onClick={() => remove.mutate(node.id)}
+            {table.getRowModel().rows.map((entry) => {
+              const node = entry.original
+              const title = resolveMenuTitle(node.title, node.path)
+              return (
+                <TableRow key={entry.id}>
+                  {entry.getVisibleCells().map((cell) =>
+                    cell.column.getIsPinned() === 'end' ? (
+                      <TableCell key={cell.id} className="sticky-end">
+                        <div className="table-actions">
+                          {edit && <MenuEditor row={node} />}
+                          {add &&
+                            (node.type === 2 ? (
+                              <Tooltip>
+                                <TooltipTrigger asChild>
+                                  <span className="inline-flex">
+                                    <Button
+                                      type="button"
+                                      size="sm"
+                                      variant="ghost"
+                                      disabled
+                                      aria-description="按钮类型不能新增下级"
                                     >
-                                      删除
-                                    </AlertDialogAction>
-                                  </AlertDialogFooter>
-                                </AlertDialogContent>
-                              </AlertDialog>
-                            )}
-                          </div>
-                        </TableCell>
-                      ) : (
-                        <TableCell
-                          key={cell.id}
-                          style={{ maxWidth: cell.column.getSize() }}
-                          title={
-                            typeof cell.getValue() === 'string'
-                              ? String(cell.getValue())
-                              : undefined
-                          }
-                        >
-                          <table.FlexRender cell={cell} />
-                        </TableCell>
-                      ),
-                    )}
-                  </TableRow>
-                )
-              })}
-            </TableBody>
-          </Table>
-        </div>
-      )}
+                                      新增下级
+                                    </Button>
+                                  </span>
+                                </TooltipTrigger>
+                                <TooltipContent>
+                                  按钮类型不能新增下级
+                                </TooltipContent>
+                              </Tooltip>
+                            ) : (
+                              <MenuEditor parent={node.id} />
+                            ))}
+                          {del && (
+                            <AlertDialog>
+                              <AlertDialogTrigger asChild>
+                                <Button
+                                  type="button"
+                                  size="icon-sm"
+                                  variant="destructive-ghost"
+                                  disabled={remove.isPending}
+                                  title="删除"
+                                  aria-label="删除"
+                                >
+                                  <Trash2 />
+                                </Button>
+                              </AlertDialogTrigger>
+                              <AlertDialogContent>
+                                <AlertDialogHeader>
+                                  <AlertDialogTitle>删除菜单</AlertDialogTitle>
+                                  <AlertDialogDescription>{`确定要删除菜单「${title}」吗？`}</AlertDialogDescription>
+                                </AlertDialogHeader>
+                                <AlertDialogFooter>
+                                  <AlertDialogCancel>取消</AlertDialogCancel>
+                                  <AlertDialogAction
+                                    variant="destructive"
+                                    onClick={() => remove.mutate(node.id)}
+                                  >
+                                    删除
+                                  </AlertDialogAction>
+                                </AlertDialogFooter>
+                              </AlertDialogContent>
+                            </AlertDialog>
+                          )}
+                        </div>
+                      </TableCell>
+                    ) : (
+                      <TableCell
+                        key={cell.id}
+                        style={{ maxWidth: cell.column.getSize() }}
+                        title={
+                          typeof cell.getValue() === 'string'
+                            ? String(cell.getValue())
+                            : undefined
+                        }
+                      >
+                        <table.FlexRender cell={cell} />
+                      </TableCell>
+                    ),
+                  )}
+                </TableRow>
+              )
+            })}
+          </DataTableBody>
+        </Table>
+      </div>
     </>
   )
 }

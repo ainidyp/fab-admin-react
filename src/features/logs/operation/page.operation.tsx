@@ -10,6 +10,7 @@ import {
   operationLogsKey,
   removeLogs,
 } from '@/api/logs/operation'
+import { DataTableBody } from '@/components/data-table/body'
 import { DataTableColumnHeader } from '@/components/data-table/column-header'
 import { pagedOptions } from '@/components/data-table/options'
 import { DataTablePagination } from '@/components/data-table/pagination'
@@ -27,20 +28,16 @@ import {
 } from '@/components/ui/alert-dialog'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
-import { Empty } from '@/components/ui/empty'
 import { Input } from '@/components/ui/input'
 import { NativeSelect } from '@/components/ui/native-select'
-import { Spinner } from '@/components/ui/spinner'
 import {
   Table,
-  TableBody,
   TableCell,
   TableHead,
   TableHeader,
   TableRow,
 } from '@/components/ui/table'
 import { usePermissions } from '@/hooks/use-session'
-import { responseErrorMessage } from '@/lib/http/schema'
 import { textValue } from '@/utils/search'
 import { Details } from './details.operation'
 import { columns, features } from './table.operation'
@@ -120,17 +117,18 @@ export function OperationLogs() {
   })
   const busy = remove.isPending || clear.isPending
   const lastPage = table.getPageCount() || 1
-  if (query.data && page > lastPage)
-    return (
-      <Navigate
-        to="/log/opera"
-        search={{ ...params, page: lastPage }}
-        replace
-      />
-    )
+  const correctingPage = !!query.data && page > lastPage
+  const pending = query.isPending || correctingPage
 
   return (
     <>
+      {correctingPage && (
+        <Navigate
+          to="/log/opera"
+          search={{ ...params, page: lastPage }}
+          replace
+        />
+      )}
       <header className="mb-5 flex flex-wrap items-center justify-between gap-2">
         <h1 className="page-title">操作日志</h1>
         <div className="flex items-center justify-end gap-1">
@@ -297,140 +295,118 @@ export function OperationLogs() {
         </div>
       </div>
 
-      {query.isPending ? (
-        <Empty>
-          <Spinner />
-        </Empty>
-      ) : query.error ? (
-        <Empty role="alert">
-          {responseErrorMessage(query.error)}
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            onClick={() => void query.refetch()}
-          >
-            重试
-          </Button>
-        </Empty>
-      ) : !hasItems ? (
-        <Empty>暂无数据</Empty>
-      ) : (
-        <div className="@container/table overflow-hidden rounded-md border">
-          <Table className="management-table">
-            <TableHeader>
-              <TableRow>
-                {selectable && (
-                  <TableHead className="w-10 px-3 text-center @[1040px]:px-3">
-                    <Checkbox
-                      aria-label="全选本页"
-                      checked={
-                        table.getIsAllPageRowsSelected() ||
-                        (table.getIsSomePageRowsSelected()
-                          ? 'indeterminate'
-                          : false)
-                      }
-                      disabled={!rows.length}
-                      onCheckedChange={(checked) =>
-                        table.toggleAllPageRowsSelected(checked === true)
-                      }
-                    />
-                  </TableHead>
-                )}
-                {headers.map((header) => (
-                  <DataTableColumnHeader key={header.id} header={header} />
-                ))}
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {rows.map((row) => (
-                <TableRow
-                  key={row.id}
-                  data-state={row.getIsSelected() ? 'selected' : undefined}
-                >
-                  {selectable && (
-                    <TableCell className="w-10 px-3 text-center @[1040px]:px-3">
-                      <Checkbox
-                        aria-label={`选择记录 ${row.id}`}
-                        checked={row.getIsSelected()}
-                        disabled={!row.getCanSelect()}
-                        onCheckedChange={(v) => row.toggleSelected(v === true)}
-                      />
-                    </TableCell>
-                  )}
-                  {row.getVisibleCells().map((cell) =>
-                    cell.column.getIsPinned() === 'end' ? (
-                      <TableCell key={cell.id} className="sticky-end">
-                        <div className="table-actions">
-                          <Details log={row.original} />
-                          {selectable && (
-                            <AlertDialog>
-                              <AlertDialogTrigger asChild>
-                                <Button
-                                  type="button"
-                                  variant="destructive-ghost"
-                                  size="icon-sm"
-                                  disabled={busy}
-                                  title="删除"
-                                  aria-label="删除"
-                                >
-                                  <Trash2 />
-                                </Button>
-                              </AlertDialogTrigger>
-                              <AlertDialogContent>
-                                <AlertDialogHeader>
-                                  <AlertDialogTitle>
-                                    删除操作日志
-                                  </AlertDialogTitle>
-                                  <AlertDialogDescription>{`确定要删除 ${row.original.username ?? '—'} 在 ${row.original.opera_time} 的记录吗？`}</AlertDialogDescription>
-                                </AlertDialogHeader>
-                                <AlertDialogFooter>
-                                  <AlertDialogCancel>取消</AlertDialogCancel>
-                                  <AlertDialogAction
-                                    variant="destructive"
-                                    onClick={() =>
-                                      remove.mutate([row.original.id])
-                                    }
-                                  >
-                                    删除
-                                  </AlertDialogAction>
-                                </AlertDialogFooter>
-                              </AlertDialogContent>
-                            </AlertDialog>
-                          )}
-                        </div>
-                      </TableCell>
-                    ) : (
-                      <TableCell
-                        key={cell.id}
-                        style={{ maxWidth: cell.column.getSize() }}
-                        title={
-                          typeof cell.getValue() === 'string'
-                            ? String(cell.getValue())
-                            : undefined
-                        }
-                      >
-                        <table.FlexRender cell={cell} />
-                      </TableCell>
-                    ),
-                  )}
-                </TableRow>
-              ))}
-              {!rows.length && (
-                <TableRow>
-                  <TableCell
-                    className="text-center text-muted-foreground"
-                    colSpan={headers.length + (selectable ? 1 : 0)}
-                  >
-                    本页无匹配项
-                  </TableCell>
-                </TableRow>
+      <div className="@container/table overflow-hidden rounded-md border">
+        <Table className="management-table">
+          <TableHeader>
+            <TableRow>
+              {selectable && (
+                <TableHead className="w-10 px-3 text-center @[1040px]:px-3">
+                  <Checkbox
+                    aria-label="全选本页"
+                    checked={
+                      table.getIsAllPageRowsSelected() ||
+                      (table.getIsSomePageRowsSelected()
+                        ? 'indeterminate'
+                        : false)
+                    }
+                    disabled={!rows.length}
+                    onCheckedChange={(checked) =>
+                      table.toggleAllPageRowsSelected(checked === true)
+                    }
+                  />
+                </TableHead>
               )}
-            </TableBody>
-          </Table>
-        </div>
-      )}
-      <DataTablePagination table={table} />
+              {headers.map((header) => (
+                <DataTableColumnHeader key={header.id} header={header} />
+              ))}
+            </TableRow>
+          </TableHeader>
+          <DataTableBody
+            headers={headers}
+            selectable={selectable}
+            emptyText={hasItems ? '本页无匹配项' : '暂无数据'}
+            pending={pending}
+            paused={query.isPaused}
+            error={query.error}
+            onRetry={query.refetch}
+          >
+            {rows.map((row) => (
+              <TableRow
+                key={row.id}
+                data-state={row.getIsSelected() ? 'selected' : undefined}
+              >
+                {selectable && (
+                  <TableCell className="w-10 px-3 text-center @[1040px]:px-3">
+                    <Checkbox
+                      aria-label={`选择记录 ${row.id}`}
+                      checked={row.getIsSelected()}
+                      disabled={!row.getCanSelect()}
+                      onCheckedChange={(v) => row.toggleSelected(v === true)}
+                    />
+                  </TableCell>
+                )}
+                {row.getVisibleCells().map((cell) =>
+                  cell.column.getIsPinned() === 'end' ? (
+                    <TableCell key={cell.id} className="sticky-end">
+                      <div className="table-actions">
+                        <Details log={row.original} />
+                        {selectable && (
+                          <AlertDialog>
+                            <AlertDialogTrigger asChild>
+                              <Button
+                                type="button"
+                                variant="destructive-ghost"
+                                size="icon-sm"
+                                disabled={busy}
+                                title="删除"
+                                aria-label="删除"
+                              >
+                                <Trash2 />
+                              </Button>
+                            </AlertDialogTrigger>
+                            <AlertDialogContent>
+                              <AlertDialogHeader>
+                                <AlertDialogTitle>
+                                  删除操作日志
+                                </AlertDialogTitle>
+                                <AlertDialogDescription>{`确定要删除 ${row.original.username ?? '—'} 在 ${row.original.opera_time} 的记录吗？`}</AlertDialogDescription>
+                              </AlertDialogHeader>
+                              <AlertDialogFooter>
+                                <AlertDialogCancel>取消</AlertDialogCancel>
+                                <AlertDialogAction
+                                  variant="destructive"
+                                  onClick={() =>
+                                    remove.mutate([row.original.id])
+                                  }
+                                >
+                                  删除
+                                </AlertDialogAction>
+                              </AlertDialogFooter>
+                            </AlertDialogContent>
+                          </AlertDialog>
+                        )}
+                      </div>
+                    </TableCell>
+                  ) : (
+                    <TableCell
+                      key={cell.id}
+                      style={{ maxWidth: cell.column.getSize() }}
+                      title={
+                        typeof cell.getValue() === 'string'
+                          ? String(cell.getValue())
+                          : undefined
+                      }
+                    >
+                      <table.FlexRender cell={cell} />
+                    </TableCell>
+                  ),
+                )}
+              </TableRow>
+            ))}
+          </DataTableBody>
+        </Table>
+      </div>
+      <DataTablePagination table={table} pending={pending} />
     </>
   )
 }

@@ -142,6 +142,10 @@ export function target(page: Destination) {
     : { to: page.path }
 }
 
+export function landingTarget({ landing }: Navigation) {
+  return landing ? target(landing) : { to: '/workspace' as const }
+}
+
 export function readNavigation(data: unknown, superuser = false) {
   const menus = z.array(z.nullable(menu)).parse(data)
   const byPath: Record<string, Destination | undefined> = {}

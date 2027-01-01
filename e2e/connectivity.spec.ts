@@ -379,3 +379,56 @@ test('切换视口时只存在一个侧栏，移动抽屉关闭不改变桌面�
   await page.getByRole('dialog').getByRole('link', { name: '工作台' }).click()
   await expect(page.getByRole('dialog')).toHaveCount(0)
 })
+
+for (const url of ['/', '/workspace']) {
+  test(`从 ${url} 恢复会话直达落点，页面代码加载期间保持等待界面`, async ({
+    page,
+  }) => {
+    const calls = await stubSession(page)
+    const paths: string[] = []
+    page.on('framenavigated', (frame) => {
+      if (frame === page.mainFrame()) paths.push(new URL(frame.url()).pathname)
+    })
+    await page.addInitScript(() =>
+      localStorage.setItem('fba-admin.session', 'returning'),
+    )
+    let release!: () => void
+    const pending = new Promise<void>((resolve) => {
+      release = resolve
+    })
+    const chunk = '**/assets/_admin.workspace-*.js'
+    await page.route(chunk, async (route) => {
+      await pending
+      await route.continue()
+    })
+    try {
+      await Promise.all([
+        page.waitForRequest(chunk),
+        page.goto(url, { waitUntil: 'commit' }),
+      ])
+      await expect(page).toHaveURL('/workspace')
+      await expect(page.getByLabel('正在加载页面')).toBeVisible()
+      expect(paths).not.toContain('/login')
+    } finally {
+      release()
+    }
+    await expect(
+      page.getByRole('heading', { name: '你好，测试用户' }),
+    ).toBeVisible()
+    expect(calls.filter((path) => path === '/auth/refresh')).toHaveLength(1)
+  })
+}
+
+test('未授权的列表直达及登录回跳都不读取业务数据', async ({ page }) => {
+  const calls = await stubSession(page, [workspace])
+  await signIn(page, '/system/user')
+  await expect(
+    page.getByRole('heading', { name: '没有访问权限' }),
+  ).toBeVisible()
+  await page.goto('/system/role')
+  await expect(
+    page.getByRole('heading', { name: '没有访问权限' }),
+  ).toBeVisible()
+  expect(calls).not.toContain('/sys/users')
+  expect(calls).not.toContain('/sys/roles')
+})

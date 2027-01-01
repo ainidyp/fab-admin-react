@@ -1,11 +1,11 @@
 import { useQuery } from '@tanstack/react-query'
 import { RefreshCw } from 'lucide-react'
 import { getServerInfo, type Host } from '@/api/monitor/server'
+import { QueryError } from '@/components/query-error'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
-import { Empty } from '@/components/ui/empty'
 import { Progress } from '@/components/ui/progress'
-import { Spinner } from '@/components/ui/spinner'
+import { Skeleton } from '@/components/ui/skeleton'
 import {
   Table,
   TableBody,
@@ -14,7 +14,6 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table'
-import { responseErrorMessage } from '@/lib/http/schema'
 import { formatDuration } from '@/utils/duration'
 
 function Meter({ value }: { value: number }) {
@@ -145,25 +144,22 @@ export function Server() {
           刷新
         </Button>
       </header>
-      {query.isPending ? (
-        <Empty>
-          <Spinner />
-        </Empty>
-      ) : query.error ? (
-        <Empty role="alert">
-          {responseErrorMessage(query.error)}
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            onClick={() => void query.refetch()}
-          >
-            重试
-          </Button>
-        </Empty>
-      ) : (
-        <HostInfo host={query.data} />
+      {query.error && (
+        <QueryError error={query.error} onRetry={query.refetch} />
       )}
+      {query.isPending && (
+        <div
+          className="grid gap-4 lg:grid-cols-2"
+          role="status"
+          aria-label="正在加载"
+        >
+          <Skeleton className="h-52" />
+          <Skeleton className="h-52" />
+          <Skeleton className="h-52" />
+          <Skeleton className="h-52" />
+        </div>
+      )}
+      {query.data && <HostInfo host={query.data} />}
     </>
   )
 }

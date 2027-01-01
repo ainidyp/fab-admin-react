@@ -6,7 +6,8 @@ import { functionalUpdate, useTable } from '@tanstack/react-table'
 import { Search } from 'lucide-react'
 import { useMemo } from 'react'
 import { departmentTree } from '@/api/system/dept'
-import { getUsers, userListKey } from '@/api/system/user'
+import { userListOptions, userListParams } from '@/api/system/user'
+import { DataTableBody } from '@/components/data-table/body'
 import { DataTableColumnHeader } from '@/components/data-table/column-header'
 import { pagedOptions } from '@/components/data-table/options'
 import { DataTablePagination } from '@/components/data-table/pagination'
@@ -20,17 +21,9 @@ import {
   ComboboxItem,
   ComboboxList,
 } from '@/components/ui/combobox'
-import { Empty } from '@/components/ui/empty'
 import { Input } from '@/components/ui/input'
 import { NativeSelect } from '@/components/ui/native-select'
-import { Spinner } from '@/components/ui/spinner'
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHeader,
-  TableRow,
-} from '@/components/ui/table'
+import { Table, TableCell, TableHeader, TableRow } from '@/components/ui/table'
 import { usePermissions } from '@/hooks/use-session'
 import { responseErrorMessage } from '@/lib/http/schema'
 import { flattenTree } from '@/utils/tree'
@@ -43,12 +36,9 @@ const route = getRouteApi('/_admin/system/user')
 export function Users() {
   const search = route.useSearch()
   const navigate = route.useNavigate()
-  const { page = 1, size = 20, username, phone, dept, status } = search
-  const params = { page, size, username, phone, dept, status }
-  const users = useQuery({
-    queryKey: [...userListKey, params],
-    queryFn: ({ signal }) => getUsers(params, signal),
-  })
+  const params = userListParams(search)
+  const { page, size } = params
+  const users = useQuery(userListOptions(params))
   const pagination = { pageIndex: page - 1, pageSize: size }
   const table = useTable({
     ...pagedOptions,
@@ -72,17 +62,18 @@ export function Users() {
   })
   const { admin } = usePermissions()
   const lastPage = table.getPageCount() || 1
-  if (users.data && page > lastPage)
-    return (
-      <Navigate
-        to="/system/user"
-        replace
-        search={{ ...params, page: lastPage }}
-      />
-    )
+  const correctingPage = !!users.data && page > lastPage
+  const pending = users.isPending || correctingPage
 
   return (
     <>
+      {correctingPage && (
+        <Navigate
+          to="/system/user"
+          replace
+          search={{ ...params, page: lastPage }}
+        />
+      )}
       <header className="mb-5 flex flex-wrap items-center justify-between gap-2">
         <h1 className="page-title">用户管理</h1>
         {admin && <Editor />}
@@ -91,80 +82,66 @@ export function Users() {
         <UserFilters key={JSON.stringify(search)} />
         <DataTableViewOptions table={table} />
       </div>
-      {users.isPending ? (
-        <Empty>
-          <Spinner />
-        </Empty>
-      ) : users.error ? (
-        <Empty role="alert">
-          {responseErrorMessage(users.error)}
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            onClick={() => void users.refetch()}
-          >
-            重试
-          </Button>
-        </Empty>
-      ) : !users.data?.items.length ? (
-        <Empty>暂无数据</Empty>
-      ) : (
-        <div className="@container/table overflow-hidden rounded-md border">
-          <Table className="management-table">
-            <TableHeader>
-              <TableRow>
-                {table.getFlatHeaders().map((header) => (
-                  <DataTableColumnHeader
-                    key={header.id}
-                    header={header}
-                    className={
-                      header.column.getIsPinned() === 'start'
-                        ? 'sticky-start'
-                        : undefined
-                    }
-                  />
-                ))}
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {table.getRowModel().rows.map((row) => (
-                <TableRow key={row.id}>
-                  {row.getVisibleCells().map((cell) =>
-                    cell.column.getIsPinned() === 'end' ? (
-                      <TableCell key={cell.id} className="sticky-end">
-                        <div className="table-actions">
-                          <Details row={row.original} editable={admin} />
-                          {admin && <Editor row={row.original} />}
-                          <AccountActions row={row.original} />
-                        </div>
-                      </TableCell>
-                    ) : (
-                      <TableCell
-                        key={cell.id}
-                        className={
-                          cell.column.getIsPinned() === 'start'
-                            ? 'sticky-start'
-                            : undefined
-                        }
-                        style={{ maxWidth: cell.column.getSize() }}
-                        title={
-                          typeof cell.getValue() === 'string'
-                            ? String(cell.getValue())
-                            : undefined
-                        }
-                      >
-                        <table.FlexRender cell={cell} />
-                      </TableCell>
-                    ),
-                  )}
-                </TableRow>
+      <div className="@container/table overflow-hidden rounded-md border">
+        <Table className="management-table">
+          <TableHeader>
+            <TableRow>
+              {table.getFlatHeaders().map((header) => (
+                <DataTableColumnHeader
+                  key={header.id}
+                  header={header}
+                  className={
+                    header.column.getIsPinned() === 'start'
+                      ? 'sticky-start'
+                      : undefined
+                  }
+                />
               ))}
-            </TableBody>
-          </Table>
-        </div>
-      )}
-      <DataTablePagination table={table} />
+            </TableRow>
+          </TableHeader>
+          <DataTableBody
+            headers={table.getFlatHeaders()}
+            pending={pending}
+            paused={users.isPaused}
+            error={users.error}
+            onRetry={users.refetch}
+          >
+            {table.getRowModel().rows.map((row) => (
+              <TableRow key={row.id}>
+                {row.getVisibleCells().map((cell) =>
+                  cell.column.getIsPinned() === 'end' ? (
+                    <TableCell key={cell.id} className="sticky-end">
+                      <div className="table-actions">
+                        <Details row={row.original} editable={admin} />
+                        {admin && <Editor row={row.original} />}
+                        <AccountActions row={row.original} />
+                      </div>
+                    </TableCell>
+                  ) : (
+                    <TableCell
+                      key={cell.id}
+                      className={
+                        cell.column.getIsPinned() === 'start'
+                          ? 'sticky-start'
+                          : undefined
+                      }
+                      style={{ maxWidth: cell.column.getSize() }}
+                      title={
+                        typeof cell.getValue() === 'string'
+                          ? String(cell.getValue())
+                          : undefined
+                      }
+                    >
+                      <table.FlexRender cell={cell} />
+                    </TableCell>
+                  ),
+                )}
+              </TableRow>
+            ))}
+          </DataTableBody>
+        </Table>
+      </div>
+      <DataTablePagination table={table} pending={pending} />
     </>
   )
 }

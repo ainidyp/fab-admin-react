@@ -9,6 +9,7 @@ import {
   pluginsChanged,
   uninstall,
 } from '@/api/system/plugin'
+import { DataTableBody } from '@/components/data-table/body'
 import { DataTableColumnHeader } from '@/components/data-table/column-header'
 import { actionColumn, sortedFeatures } from '@/components/data-table/options'
 import { DataTableViewOptions } from '@/components/data-table/view-options'
@@ -33,16 +34,7 @@ import {
   DialogTitle,
   DialogTrigger,
 } from '@/components/ui/dialog'
-import { Empty } from '@/components/ui/empty'
-import { Spinner } from '@/components/ui/spinner'
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHeader,
-  TableRow,
-} from '@/components/ui/table'
-import { responseErrorMessage } from '@/lib/http/schema'
+import { Table, TableCell, TableHeader, TableRow } from '@/components/ui/table'
 import { InstallPlugin } from './install.plugin'
 
 const features = sortedFeatures
@@ -177,167 +169,151 @@ export function Plugins() {
           </Alert>
         )
       )}
-      {query.isPending ? (
-        <Empty>
-          <Spinner />
-        </Empty>
-      ) : query.error ? (
-        <Empty role="alert">
-          {responseErrorMessage(query.error)}
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            onClick={() => void query.refetch()}
+      <div className="@container/table overflow-hidden rounded-md border">
+        <Table className="management-table">
+          <TableHeader>
+            <TableRow>
+              {table.getFlatHeaders().map((header) => (
+                <DataTableColumnHeader
+                  key={header.id}
+                  header={header}
+                  pageOnly={false}
+                />
+              ))}
+            </TableRow>
+          </TableHeader>
+          <DataTableBody
+            headers={table.getFlatHeaders()}
+            pending={query.isPending}
+            paused={query.isPaused}
+            error={query.error}
+            onRetry={query.refetch}
           >
-            重试
-          </Button>
-        </Empty>
-      ) : !query.data?.length ? (
-        <Empty>暂无数据</Empty>
-      ) : (
-        <div className="@container/table overflow-hidden rounded-md border">
-          <Table className="management-table">
-            <TableHeader>
-              <TableRow>
-                {table.getFlatHeaders().map((header) => (
-                  <DataTableColumnHeader
-                    key={header.id}
-                    header={header}
-                    pageOnly={false}
-                  />
-                ))}
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {table.getRowModel().rows.map((entry) => {
-                const { plugin } = entry.original
-                const enabled = plugin.enable === '1'
-                const action = enabled ? '停用' : '启用'
-                return (
-                  <TableRow key={entry.id}>
-                    {entry.getVisibleCells().map((cell) =>
-                      cell.column.getIsPinned() === 'end' ? (
-                        <TableCell key={cell.id} className="sticky-end">
-                          <div className="table-actions">
-                            <Dialog>
-                              <DialogTrigger asChild>
-                                <Button type="button" size="sm" variant="ghost">
-                                  详情
-                                </Button>
-                              </DialogTrigger>
-                              <DialogContent aria-describedby={undefined}>
-                                <DialogHeader>
-                                  <DialogTitle className="max-h-28 overflow-auto wrap-anywhere">
-                                    {plugin.summary}
-                                  </DialogTitle>
-                                </DialogHeader>
+            {table.getRowModel().rows.map((entry) => {
+              const { plugin } = entry.original
+              const enabled = plugin.enable === '1'
+              const action = enabled ? '停用' : '启用'
+              return (
+                <TableRow key={entry.id}>
+                  {entry.getVisibleCells().map((cell) =>
+                    cell.column.getIsPinned() === 'end' ? (
+                      <TableCell key={cell.id} className="sticky-end">
+                        <div className="table-actions">
+                          <Dialog>
+                            <DialogTrigger asChild>
+                              <Button type="button" size="sm" variant="ghost">
+                                详情
+                              </Button>
+                            </DialogTrigger>
+                            <DialogContent aria-describedby={undefined}>
+                              <DialogHeader>
+                                <DialogTitle className="max-h-28 overflow-auto wrap-anywhere">
+                                  {plugin.summary}
+                                </DialogTitle>
+                              </DialogHeader>
 
-                                <div className="dialog-body">
-                                  <dl className="detail-list">
-                                    <dt>标识</dt>
-                                    <dd>{plugin.name}</dd>
-                                    <dt>版本</dt>
-                                    <dd>{plugin.version}</dd>
-                                    <dt>作者</dt>
-                                    <dd>{plugin.author || '—'}</dd>
-                                    <dt>FBA 版本</dt>
-                                    <dd>{plugin.fba_version || '—'}</dd>
-                                    <dt>说明</dt>
-                                    <dd>{plugin.description || '—'}</dd>
-                                  </dl>
-                                </div>
-                              </DialogContent>
-                            </Dialog>
-                            <AlertDialog>
-                              <AlertDialogTrigger asChild>
-                                <Button
-                                  type="button"
-                                  variant="ghost"
-                                  size="sm"
-                                  disabled={busy}
+                              <div className="dialog-body">
+                                <dl className="detail-list">
+                                  <dt>标识</dt>
+                                  <dd>{plugin.name}</dd>
+                                  <dt>版本</dt>
+                                  <dd>{plugin.version}</dd>
+                                  <dt>作者</dt>
+                                  <dd>{plugin.author || '—'}</dd>
+                                  <dt>FBA 版本</dt>
+                                  <dd>{plugin.fba_version || '—'}</dd>
+                                  <dt>说明</dt>
+                                  <dd>{plugin.description || '—'}</dd>
+                                </dl>
+                              </div>
+                            </DialogContent>
+                          </Dialog>
+                          <AlertDialog>
+                            <AlertDialogTrigger asChild>
+                              <Button
+                                type="button"
+                                variant="ghost"
+                                size="sm"
+                                disabled={busy}
+                              >
+                                {action}
+                              </Button>
+                            </AlertDialogTrigger>
+                            <AlertDialogContent>
+                              <AlertDialogHeader>
+                                <AlertDialogTitle>{`${action}插件`}</AlertDialogTitle>
+                                <AlertDialogDescription>{`确定要${action}「${plugin.summary}」吗？`}</AlertDialogDescription>
+                              </AlertDialogHeader>
+                              <AlertDialogFooter>
+                                <AlertDialogCancel>取消</AlertDialogCancel>
+                                <AlertDialogAction
+                                  variant={enabled ? 'destructive' : 'default'}
+                                  onClick={() => toggle.mutate(plugin.name)}
                                 >
                                   {action}
-                                </Button>
-                              </AlertDialogTrigger>
-                              <AlertDialogContent>
-                                <AlertDialogHeader>
-                                  <AlertDialogTitle>{`${action}插件`}</AlertDialogTitle>
-                                  <AlertDialogDescription>{`确定要${action}「${plugin.summary}」吗？`}</AlertDialogDescription>
-                                </AlertDialogHeader>
-                                <AlertDialogFooter>
-                                  <AlertDialogCancel>取消</AlertDialogCancel>
-                                  <AlertDialogAction
-                                    variant={
-                                      enabled ? 'destructive' : 'default'
-                                    }
-                                    onClick={() => toggle.mutate(plugin.name)}
-                                  >
-                                    {action}
-                                  </AlertDialogAction>
-                                </AlertDialogFooter>
-                              </AlertDialogContent>
-                            </AlertDialog>
-                            <Button
-                              type="button"
-                              variant="ghost"
-                              size="sm"
-                              disabled={busy || download.isPending}
-                              onClick={() => download.mutate(plugin.name)}
-                            >
-                              下载
-                            </Button>
-                            <AlertDialog>
-                              <AlertDialogTrigger asChild>
-                                <Button
-                                  type="button"
-                                  variant="destructive-ghost"
-                                  size="sm"
+                                </AlertDialogAction>
+                              </AlertDialogFooter>
+                            </AlertDialogContent>
+                          </AlertDialog>
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="sm"
+                            disabled={busy || download.isPending}
+                            onClick={() => download.mutate(plugin.name)}
+                          >
+                            下载
+                          </Button>
+                          <AlertDialog>
+                            <AlertDialogTrigger asChild>
+                              <Button
+                                type="button"
+                                variant="destructive-ghost"
+                                size="sm"
+                                disabled={busy}
+                              >
+                                卸载
+                              </Button>
+                            </AlertDialogTrigger>
+                            <AlertDialogContent>
+                              <AlertDialogHeader>
+                                <AlertDialogTitle>卸载插件</AlertDialogTitle>
+                                <AlertDialogDescription>{`确定要卸载「${plugin.summary}」吗？`}</AlertDialogDescription>
+                              </AlertDialogHeader>
+                              <AlertDialogFooter>
+                                <AlertDialogCancel>取消</AlertDialogCancel>
+                                <AlertDialogAction
+                                  variant="destructive"
                                   disabled={busy}
+                                  onClick={() => remove.mutate(plugin.name)}
                                 >
                                   卸载
-                                </Button>
-                              </AlertDialogTrigger>
-                              <AlertDialogContent>
-                                <AlertDialogHeader>
-                                  <AlertDialogTitle>卸载插件</AlertDialogTitle>
-                                  <AlertDialogDescription>{`确定要卸载「${plugin.summary}」吗？`}</AlertDialogDescription>
-                                </AlertDialogHeader>
-                                <AlertDialogFooter>
-                                  <AlertDialogCancel>取消</AlertDialogCancel>
-                                  <AlertDialogAction
-                                    variant="destructive"
-                                    disabled={busy}
-                                    onClick={() => remove.mutate(plugin.name)}
-                                  >
-                                    卸载
-                                  </AlertDialogAction>
-                                </AlertDialogFooter>
-                              </AlertDialogContent>
-                            </AlertDialog>
-                          </div>
-                        </TableCell>
-                      ) : (
-                        <TableCell
-                          key={cell.id}
-                          style={{ maxWidth: cell.column.getSize() }}
-                          title={
-                            typeof cell.getValue() === 'string'
-                              ? String(cell.getValue())
-                              : undefined
-                          }
-                        >
-                          <table.FlexRender cell={cell} />
-                        </TableCell>
-                      ),
-                    )}
-                  </TableRow>
-                )
-              })}
-            </TableBody>
-          </Table>
-        </div>
-      )}
+                                </AlertDialogAction>
+                              </AlertDialogFooter>
+                            </AlertDialogContent>
+                          </AlertDialog>
+                        </div>
+                      </TableCell>
+                    ) : (
+                      <TableCell
+                        key={cell.id}
+                        style={{ maxWidth: cell.column.getSize() }}
+                        title={
+                          typeof cell.getValue() === 'string'
+                            ? String(cell.getValue())
+                            : undefined
+                        }
+                      >
+                        <table.FlexRender cell={cell} />
+                      </TableCell>
+                    ),
+                  )}
+                </TableRow>
+              )
+            })}
+          </DataTableBody>
+        </Table>
+      </div>
     </>
   )
 }

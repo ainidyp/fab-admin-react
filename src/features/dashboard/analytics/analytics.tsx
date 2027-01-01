@@ -8,8 +8,8 @@ import { schedulesTotal } from '@/api/scheduler/manage'
 import { rolesTotal } from '@/api/system/role'
 import { usersTotal } from '@/api/system/user'
 import { TextCell } from '@/components/data-table/text-cell'
+import { QueryError } from '@/components/query-error'
 import { Badge } from '@/components/ui/badge'
-import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import {
   ChartContainer,
@@ -17,7 +17,7 @@ import {
   ChartTooltipContent,
 } from '@/components/ui/chart'
 import { Empty } from '@/components/ui/empty'
-import { Spinner } from '@/components/ui/spinner'
+import { Skeleton } from '@/components/ui/skeleton'
 import {
   Table,
   TableBody,
@@ -27,7 +27,6 @@ import {
   TableRow,
 } from '@/components/ui/table'
 import { useSession } from '@/hooks/use-session'
-import { responseErrorMessage } from '@/lib/http/schema'
 import { displayTime } from '@/utils/date-time'
 
 const metrics = [
@@ -103,25 +102,21 @@ function Operations() {
   const query = useQuery(recentOperations)
   return (
     <section className="mt-6">
-      {query.isPending ? (
-        <Empty>
-          <Spinner />
-        </Empty>
-      ) : query.error ? (
-        <Empty role="alert">
-          {responseErrorMessage(query.error)}
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            onClick={() => void query.refetch()}
-          >
-            重试
-          </Button>
-        </Empty>
-      ) : !query.data.length ? (
-        <Empty>暂无数据</Empty>
-      ) : (
+      {query.error && (
+        <QueryError error={query.error} onRetry={query.refetch} />
+      )}
+      {query.isPending && (
+        <div
+          className="grid gap-4 xl:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]"
+          role="status"
+          aria-label="正在加载"
+        >
+          <Skeleton className="h-72" />
+          <Skeleton className="h-72" />
+        </div>
+      )}
+      {query.data?.length === 0 && <Empty>暂无数据</Empty>}
+      {!!query.data?.length && (
         <div className="grid grid-cols-1 gap-4 xl:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
           <Card>
             <CardHeader>

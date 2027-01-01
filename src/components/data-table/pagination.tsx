@@ -25,16 +25,17 @@ import {
 } from '@/components/ui/pagination'
 
 type PaginationProps<F extends TableFeatures, T extends RowData> = {
+  pending: boolean
   table: Table_RowPagination<F, T> & { state: TableState_RowPagination }
 }
 
 export function DataTablePagination<
   F extends TableFeatures,
   T extends RowData,
->({ table }: PaginationProps<F, T>) {
+>({ table, pending }: PaginationProps<F, T>) {
   const { pageIndex, pageSize } = table.state.pagination
   const count = table.getRowCount()
-  if (!count) return null
+  if (!count && !pending) return null
   const sizes = [...new Set([10, 20, 50, 100, 200, pageSize])].sort(
     (a, b) => a - b,
   )
@@ -42,14 +43,18 @@ export function DataTablePagination<
   return (
     <Pagination
       aria-label="分页"
+      aria-busy={pending}
       className="mt-4 flex-wrap items-center justify-end gap-3 text-sm tabular-nums @max-xs:gap-1"
     >
-      <span className="mr-auto text-muted-foreground">共 {count} 条</span>
+      <span className="mr-auto text-muted-foreground">
+        {pending ? '正在加载…' : `共 ${count} 条`}
+      </span>
       <div className="flex items-center gap-2">
         <span className="hidden font-medium @xl:inline">每页条数</span>
         <NativeSelect
           size="sm"
           aria-label="每页条数"
+          disabled={pending}
           value={pageSize}
           onChange={(event) =>
             table.setPagination({
@@ -72,7 +77,7 @@ export function DataTablePagination<
             variant="outline"
             size="icon-sm"
             aria-label="首页"
-            disabled={!table.getCanPreviousPage()}
+            disabled={pending || !table.getCanPreviousPage()}
             onClick={table.firstPage}
           >
             <ChevronsLeft />
@@ -84,7 +89,7 @@ export function DataTablePagination<
             variant="outline"
             size="icon-sm"
             aria-label="上一页"
-            disabled={!table.getCanPreviousPage()}
+            disabled={pending || !table.getCanPreviousPage()}
             onClick={table.previousPage}
           >
             <ChevronLeft />
@@ -97,7 +102,8 @@ export function DataTablePagination<
               const value = Number(
                 new FormData(event.currentTarget).get('page'),
               )
-              if (value !== pageIndex + 1) table.setPageIndex(value - 1)
+              if (!pending && value !== pageIndex + 1)
+                table.setPageIndex(value - 1)
             }}
           >
             <InputGroup className="h-8 w-auto">
@@ -106,14 +112,15 @@ export function DataTablePagination<
                 name="page"
                 type="number"
                 min={1}
-                max={total}
+                max={pending ? undefined : total}
+                disabled={pending}
                 required
                 aria-label="跳转页码"
                 defaultValue={pageIndex + 1}
                 className="w-14 flex-none [appearance:textfield] px-1 text-center @max-xs:w-10 [&::-webkit-inner-spin-button]:appearance-none"
               />
               <InputGroupAddon align="inline-end">
-                <InputGroupText>/ {total}</InputGroupText>
+                <InputGroupText>/ {pending ? '—' : total}</InputGroupText>
               </InputGroupAddon>
             </InputGroup>
           </form>
@@ -124,7 +131,7 @@ export function DataTablePagination<
             variant="outline"
             size="icon-sm"
             aria-label="下一页"
-            disabled={!table.getCanNextPage()}
+            disabled={pending || !table.getCanNextPage()}
             onClick={table.nextPage}
           >
             <ChevronRight />
@@ -136,7 +143,7 @@ export function DataTablePagination<
             variant="outline"
             size="icon-sm"
             aria-label="末页"
-            disabled={!table.getCanLastPage()}
+            disabled={pending || !table.getCanLastPage()}
             onClick={table.lastPage}
           >
             <ChevronsRight />

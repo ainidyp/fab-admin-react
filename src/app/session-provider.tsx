@@ -36,6 +36,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   const data =
     marker && user.data && codes.data && sidebar.data
       ? {
+          marker,
           user: user.data,
           admin,
           codes: codes.data,

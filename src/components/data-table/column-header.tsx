@@ -41,7 +41,14 @@ export function DataTableColumnHeader({
   const title = String(column.columnDef.header)
   const width = column.getSize()
   if (column.getIsPinned() === 'end')
-    return <TableHead className="sticky-end w-px text-right">{title}</TableHead>
+    return (
+      <TableHead
+        data-column-id={column.id}
+        className="sticky-end w-px text-right"
+      >
+        {title}
+      </TableHead>
+    )
   const sized = width !== column.columnDef.size
   const sort = column.getIsSorted?.()
   const SortIcon =
@@ -49,6 +56,7 @@ export function DataTableColumnHeader({
   const resize = header.getResizeHandler()
   return (
     <TableHead
+      data-column-id={column.id}
       className={cn('relative', className)}
       style={{ width, minWidth: sized ? width : column.columnDef.minSize }}
       aria-sort={

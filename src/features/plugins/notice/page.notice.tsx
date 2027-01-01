@@ -8,6 +8,7 @@ import {
 import { Search, Trash2 } from 'lucide-react'
 import { toast } from 'sonner'
 import { deleteNotice, listNotices, type Notice } from '@/api/plugins/notice'
+import { DataTableBody } from '@/components/data-table/body'
 import { DataTableColumnHeader } from '@/components/data-table/column-header'
 import { actionColumn, pagedOptions } from '@/components/data-table/options'
 import { DataTablePagination } from '@/components/data-table/pagination'
@@ -33,19 +34,10 @@ import {
   DialogTitle,
   DialogTrigger,
 } from '@/components/ui/dialog'
-import { Empty } from '@/components/ui/empty'
 import { Input } from '@/components/ui/input'
 import { NativeSelect } from '@/components/ui/native-select'
-import { Spinner } from '@/components/ui/spinner'
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHeader,
-  TableRow,
-} from '@/components/ui/table'
+import { Table, TableCell, TableHeader, TableRow } from '@/components/ui/table'
 import { usePermissions } from '@/hooks/use-session'
-import { responseErrorMessage } from '@/lib/http/schema'
 import { textValue } from '@/utils/search'
 import { NoticeEditor } from './form.notice'
 
@@ -123,16 +115,17 @@ export function Notices() {
     meta: { notifyError: true },
   })
   const lastPage = table.getPageCount() || 1
-  if (query.data && page > lastPage)
-    return (
-      <Navigate
-        to="/plugins/notice"
-        replace
-        search={{ ...params, page: lastPage }}
-      />
-    )
+  const correctingPage = !!query.data && page > lastPage
+  const pending = query.isPending || correctingPage
   return (
     <>
+      {correctingPage && (
+        <Navigate
+          to="/plugins/notice"
+          replace
+          search={{ ...params, page: lastPage }}
+        />
+      )}
       <header className="mb-5 flex flex-wrap items-center justify-between gap-2">
         <h1 className="page-title">通知公告</h1>
         {can('sys:notice:add') && <NoticeEditor />}
@@ -196,124 +189,108 @@ export function Notices() {
         </form>
         <DataTableViewOptions table={table} />
       </div>
-      {query.isPending ? (
-        <Empty>
-          <Spinner />
-        </Empty>
-      ) : query.error ? (
-        <Empty role="alert">
-          {responseErrorMessage(query.error)}
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            onClick={() => void query.refetch()}
+      <div className="@container/table overflow-hidden rounded-md border">
+        <Table className="management-table">
+          <TableHeader>
+            <TableRow>
+              {table.getFlatHeaders().map((header) => (
+                <DataTableColumnHeader key={header.id} header={header} />
+              ))}
+            </TableRow>
+          </TableHeader>
+          <DataTableBody
+            headers={table.getFlatHeaders()}
+            pending={pending}
+            paused={query.isPaused}
+            error={query.error}
+            onRetry={query.refetch}
           >
-            重试
-          </Button>
-        </Empty>
-      ) : !query.data?.items.length ? (
-        <Empty>暂无数据</Empty>
-      ) : (
-        <div className="@container/table overflow-hidden rounded-md border">
-          <Table className="management-table">
-            <TableHeader>
-              <TableRow>
-                {table.getFlatHeaders().map((header) => (
-                  <DataTableColumnHeader key={header.id} header={header} />
-                ))}
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {table.getRowModel().rows.map((entry) => {
-                const row = entry.original
-                return (
-                  <TableRow key={entry.id}>
-                    {entry.getVisibleCells().map((cell) =>
-                      cell.column.getIsPinned() === 'end' ? (
-                        <TableCell key={cell.id} className="sticky-end">
-                          <div className="table-actions">
-                            <Dialog>
-                              <DialogTrigger asChild>
-                                <Button type="button" size="sm" variant="ghost">
-                                  详情
-                                </Button>
-                              </DialogTrigger>
-                              <DialogContent
-                                aria-describedby={undefined}
-                                className="sm:max-w-2xl"
-                              >
-                                <DialogHeader>
-                                  <DialogTitle className="max-h-28 overflow-auto wrap-anywhere">
-                                    {row.title}
-                                  </DialogTitle>
-                                </DialogHeader>
+            {table.getRowModel().rows.map((entry) => {
+              const row = entry.original
+              return (
+                <TableRow key={entry.id}>
+                  {entry.getVisibleCells().map((cell) =>
+                    cell.column.getIsPinned() === 'end' ? (
+                      <TableCell key={cell.id} className="sticky-end">
+                        <div className="table-actions">
+                          <Dialog>
+                            <DialogTrigger asChild>
+                              <Button type="button" size="sm" variant="ghost">
+                                详情
+                              </Button>
+                            </DialogTrigger>
+                            <DialogContent
+                              aria-describedby={undefined}
+                              className="sm:max-w-2xl"
+                            >
+                              <DialogHeader>
+                                <DialogTitle className="max-h-28 overflow-auto wrap-anywhere">
+                                  {row.title}
+                                </DialogTitle>
+                              </DialogHeader>
 
-                                <div className="min-h-0 space-y-4 overflow-y-auto wrap-anywhere whitespace-pre-wrap">
-                                  {row.content}
-                                </div>
-                              </DialogContent>
-                            </Dialog>
-                            {can('sys:notice:edit') && (
-                              <NoticeEditor row={row} />
-                            )}
-                            {can('sys:notice:del') && (
-                              <AlertDialog>
-                                <AlertDialogTrigger asChild>
-                                  <Button
-                                    type="button"
-                                    variant="destructive-ghost"
-                                    size="icon-sm"
-                                    disabled={remove.isPending}
-                                    title="删除"
-                                    aria-label="删除"
+                              <div className="min-h-0 space-y-4 overflow-y-auto wrap-anywhere whitespace-pre-wrap">
+                                {row.content}
+                              </div>
+                            </DialogContent>
+                          </Dialog>
+                          {can('sys:notice:edit') && <NoticeEditor row={row} />}
+                          {can('sys:notice:del') && (
+                            <AlertDialog>
+                              <AlertDialogTrigger asChild>
+                                <Button
+                                  type="button"
+                                  variant="destructive-ghost"
+                                  size="icon-sm"
+                                  disabled={remove.isPending}
+                                  title="删除"
+                                  aria-label="删除"
+                                >
+                                  <Trash2 />
+                                </Button>
+                              </AlertDialogTrigger>
+                              <AlertDialogContent>
+                                <AlertDialogHeader>
+                                  <AlertDialogTitle>
+                                    删除通知公告
+                                  </AlertDialogTitle>
+                                  <AlertDialogDescription>{`确定要删除「${row.title}」吗？`}</AlertDialogDescription>
+                                </AlertDialogHeader>
+                                <AlertDialogFooter>
+                                  <AlertDialogCancel>取消</AlertDialogCancel>
+                                  <AlertDialogAction
+                                    variant="destructive"
+                                    onClick={() => remove.mutate(row.id)}
                                   >
-                                    <Trash2 />
-                                  </Button>
-                                </AlertDialogTrigger>
-                                <AlertDialogContent>
-                                  <AlertDialogHeader>
-                                    <AlertDialogTitle>
-                                      删除通知公告
-                                    </AlertDialogTitle>
-                                    <AlertDialogDescription>{`确定要删除「${row.title}」吗？`}</AlertDialogDescription>
-                                  </AlertDialogHeader>
-                                  <AlertDialogFooter>
-                                    <AlertDialogCancel>取消</AlertDialogCancel>
-                                    <AlertDialogAction
-                                      variant="destructive"
-                                      onClick={() => remove.mutate(row.id)}
-                                    >
-                                      删除
-                                    </AlertDialogAction>
-                                  </AlertDialogFooter>
-                                </AlertDialogContent>
-                              </AlertDialog>
-                            )}
-                          </div>
-                        </TableCell>
-                      ) : (
-                        <TableCell
-                          key={cell.id}
-                          style={{ maxWidth: cell.column.getSize() }}
-                          title={
-                            typeof cell.getValue() === 'string'
-                              ? String(cell.getValue())
-                              : undefined
-                          }
-                        >
-                          <table.FlexRender cell={cell} />
-                        </TableCell>
-                      ),
-                    )}
-                  </TableRow>
-                )
-              })}
-            </TableBody>
-          </Table>
-        </div>
-      )}
-      <DataTablePagination table={table} />
+                                    删除
+                                  </AlertDialogAction>
+                                </AlertDialogFooter>
+                              </AlertDialogContent>
+                            </AlertDialog>
+                          )}
+                        </div>
+                      </TableCell>
+                    ) : (
+                      <TableCell
+                        key={cell.id}
+                        style={{ maxWidth: cell.column.getSize() }}
+                        title={
+                          typeof cell.getValue() === 'string'
+                            ? String(cell.getValue())
+                            : undefined
+                        }
+                      >
+                        <table.FlexRender cell={cell} />
+                      </TableCell>
+                    ),
+                  )}
+                </TableRow>
+              )
+            })}
+          </DataTableBody>
+        </Table>
+      </div>
+      <DataTablePagination table={table} pending={pending} />
     </>
   )
 }

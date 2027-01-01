@@ -25,12 +25,25 @@ export const roleSearch = z.object({
 })
 const rolePage = pageOf(roleSchema)
 export type RoleInput = Omit<Role, 'id'>
-export async function getRoles(
-  params: z.infer<typeof roleSearch>,
-  signal: AbortSignal,
-) {
-  return rolePage.parse(await authenticated(path, { params, signal }))
+export function roleListParams({
+  page = 1,
+  size = 20,
+  name,
+  status,
+}: z.infer<typeof roleSearch>) {
+  return { page, size, name, status }
 }
+
+export function roleListOptions(params: ReturnType<typeof roleListParams>) {
+  return queryOptions({
+    queryKey: [...roleListKey, params],
+    queryFn: async ({ signal }) =>
+      rolePage.parse(await authenticated(path, { params, signal })),
+    // 预取失败由页面展示并重试，挂载时不重复发送。
+    retryOnMount: false,
+  })
+}
+
 export const createRole = (data: RoleInput) =>
   authenticated(path, { method: 'POST', data })
 export const updateRole = (id: Id, data: RoleInput) =>

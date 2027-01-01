@@ -18,6 +18,7 @@ import {
   setScheduleStatus,
 } from '@/api/scheduler/manage'
 import { recordsKey } from '@/api/scheduler/record'
+import { DataTableBody } from '@/components/data-table/body'
 import { DataTableColumnHeader } from '@/components/data-table/column-header'
 import { actionColumn, pagedOptions } from '@/components/data-table/options'
 import { DataTablePagination } from '@/components/data-table/pagination'
@@ -42,19 +43,10 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
-import { Empty } from '@/components/ui/empty'
 import { Input } from '@/components/ui/input'
 import { NativeSelect } from '@/components/ui/native-select'
-import { Spinner } from '@/components/ui/spinner'
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHeader,
-  TableRow,
-} from '@/components/ui/table'
+import { Table, TableCell, TableHeader, TableRow } from '@/components/ui/table'
 import { usePermissions } from '@/hooks/use-session'
-import { responseErrorMessage } from '@/lib/http/schema'
 import { textValue } from '@/utils/search'
 import { ScheduleDetails } from './details.manage'
 import { periodLabel, scheduleType } from './display.manage'
@@ -172,17 +164,18 @@ export function Scheduler() {
     meta: { notifyError: true },
   })
   const lastPage = table.getPageCount() || 1
-  if (query.data && page > lastPage)
-    return (
-      <Navigate
-        replace
-        to="/scheduler/manage"
-        search={{ ...params, page: lastPage }}
-      />
-    )
+  const correctingPage = !!query.data && page > lastPage
+  const pending = query.isPending || correctingPage
   const busy = execute.isPending || toggle.isPending || remove.isPending
   return (
     <>
+      {correctingPage && (
+        <Navigate
+          replace
+          to="/scheduler/manage"
+          search={{ ...params, page: lastPage }}
+        />
+      )}
       <header className="mb-5 flex flex-wrap items-center justify-between gap-2">
         <h1 className="page-title">定时任务</h1>
         {can('sys:task:add') && <ScheduleEditor />}
@@ -234,94 +227,80 @@ export function Scheduler() {
         </form>
         <DataTableViewOptions table={table} />
       </div>
-      {query.isPending ? (
-        <Empty>
-          <Spinner />
-        </Empty>
-      ) : query.error ? (
-        <Empty role="alert">
-          {responseErrorMessage(query.error)}
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            onClick={() => void query.refetch()}
+      <div className="@container/table overflow-hidden rounded-md border">
+        <Table className="management-table">
+          <TableHeader>
+            <TableRow>
+              {table.getFlatHeaders().map((header) => (
+                <DataTableColumnHeader key={header.id} header={header} />
+              ))}
+            </TableRow>
+          </TableHeader>
+          <DataTableBody
+            headers={table.getFlatHeaders()}
+            pending={pending}
+            paused={query.isPaused}
+            error={query.error}
+            onRetry={query.refetch}
           >
-            重试
-          </Button>
-        </Empty>
-      ) : !query.data?.items.length ? (
-        <Empty>暂无数据</Empty>
-      ) : (
-        <div className="@container/table overflow-hidden rounded-md border">
-          <Table className="management-table">
-            <TableHeader>
-              <TableRow>
-                {table.getFlatHeaders().map((header) => (
-                  <DataTableColumnHeader key={header.id} header={header} />
-                ))}
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {table.getRowModel().rows.map((entry) => {
-                const row = entry.original
-                const actions: Command[] = []
-                if (run)
-                  actions.push({
-                    label: '立即执行',
-                    submit: () => execute.mutate(row.id),
-                  })
-                if (edit)
-                  actions.push({
-                    label: row.status ? '停用' : '启用',
-                    destructive: !!row.status,
-                    submit: () => toggle.mutate(row.id),
-                  })
-                if (del)
-                  actions.push({
-                    label: '删除',
-                    destructive: true,
-                    submit: () => remove.mutate(row.id),
-                  })
-                return (
-                  <TableRow key={entry.id}>
-                    {entry.getVisibleCells().map((cell) =>
-                      cell.column.getIsPinned() === 'end' ? (
-                        <TableCell key={cell.id} className="sticky-end">
-                          <div className="table-actions">
-                            <ScheduleDetails row={row} />
-                            {edit && <ScheduleEditor row={row} />}
-                            {actions.length > 0 && (
-                              <ScheduleCommands
-                                name={row.name}
-                                actions={actions}
-                                busy={busy}
-                              />
-                            )}
-                          </div>
-                        </TableCell>
-                      ) : (
-                        <TableCell
-                          key={cell.id}
-                          style={{ maxWidth: cell.column.getSize() }}
-                          title={
-                            typeof cell.getValue() === 'string'
-                              ? String(cell.getValue())
-                              : undefined
-                          }
-                        >
-                          <table.FlexRender cell={cell} />
-                        </TableCell>
-                      ),
-                    )}
-                  </TableRow>
-                )
-              })}
-            </TableBody>
-          </Table>
-        </div>
-      )}
-      <DataTablePagination table={table} />
+            {table.getRowModel().rows.map((entry) => {
+              const row = entry.original
+              const actions: Command[] = []
+              if (run)
+                actions.push({
+                  label: '立即执行',
+                  submit: () => execute.mutate(row.id),
+                })
+              if (edit)
+                actions.push({
+                  label: row.status ? '停用' : '启用',
+                  destructive: !!row.status,
+                  submit: () => toggle.mutate(row.id),
+                })
+              if (del)
+                actions.push({
+                  label: '删除',
+                  destructive: true,
+                  submit: () => remove.mutate(row.id),
+                })
+              return (
+                <TableRow key={entry.id}>
+                  {entry.getVisibleCells().map((cell) =>
+                    cell.column.getIsPinned() === 'end' ? (
+                      <TableCell key={cell.id} className="sticky-end">
+                        <div className="table-actions">
+                          <ScheduleDetails row={row} />
+                          {edit && <ScheduleEditor row={row} />}
+                          {actions.length > 0 && (
+                            <ScheduleCommands
+                              name={row.name}
+                              actions={actions}
+                              busy={busy}
+                            />
+                          )}
+                        </div>
+                      </TableCell>
+                    ) : (
+                      <TableCell
+                        key={cell.id}
+                        style={{ maxWidth: cell.column.getSize() }}
+                        title={
+                          typeof cell.getValue() === 'string'
+                            ? String(cell.getValue())
+                            : undefined
+                        }
+                      >
+                        <table.FlexRender cell={cell} />
+                      </TableCell>
+                    ),
+                  )}
+                </TableRow>
+              )
+            })}
+          </DataTableBody>
+        </Table>
+      </div>
+      <DataTablePagination table={table} pending={pending} />
     </>
   )
 }

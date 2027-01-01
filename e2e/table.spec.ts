@@ -308,3 +308,65 @@ test('按服务端页数翻页，历史记录恢复页码、每页条数和查�
   await button('首页').click()
   await expect(jump).toHaveValue('1')
 })
+
+test('列调序后翻页保持列宽与分页位置，撤下旧行与批量操作', async ({ page }) => {
+  await page.getByRole('button', { name: '列设置' }).click()
+  const move = page.getByRole('button', { name: '移动请求方式列' })
+  await move.press('Space')
+  await move.press('ArrowUp')
+  await move.press('Space')
+  await page.keyboard.press('Escape')
+  await expect(page.locator('thead th').nth(2)).toHaveText('请求方式')
+
+  const heading = await page.locator('thead').elementHandle()
+  const nav = page.getByRole('navigation', { name: '分页' })
+  const footer = await nav.elementHandle()
+  const box = await nav.boundingBox()
+  const widths = () =>
+    page
+      .locator('thead th')
+      .evaluateAll((cells) =>
+        cells.map((cell) => cell.getBoundingClientRect().width),
+      )
+  const initialWidths = await widths()
+  await page.getByLabel('全选本页').check()
+  let release!: () => void
+  const pending = new Promise<void>((resolve) => {
+    release = resolve
+  })
+  await page.route('**/api/v1/logs/opera?*', async (route) => {
+    await pending
+    await route.fulfill({
+      json: {
+        code: 200,
+        msg: '成功',
+        data: {
+          items: [{ ...records[0], id: 99, title: '下一页记录' }],
+          total: 41,
+          total_pages: 3,
+        },
+      },
+    })
+  })
+  try {
+    await page.getByRole('button', { name: '下一页' }).click()
+    await expect(page.locator('tbody')).toHaveAttribute('aria-busy', 'true')
+    expect(await heading.evaluate((el) => el.isConnected)).toBe(true)
+    expect(await footer.evaluate((el) => el.isConnected)).toBe(true)
+    await expect(page.getByLabel('跳转页码')).toHaveValue('2')
+    await expect(page.getByRole('button', { name: '下一页' })).toBeDisabled()
+    await expect(page.getByLabel('全选本页')).toBeDisabled()
+    await expect(page.getByRole('button', { name: '删除所选' })).toHaveCount(0)
+    await expect(page.locator('tbody button')).toHaveCount(0)
+    await expect(page.locator('tbody')).not.toContainText('查询用户')
+    expect((await nav.boundingBox())?.y).toBe(box?.y)
+    expect(await widths()).toEqual(initialWidths)
+  } finally {
+    release()
+  }
+  await expect(page.locator('tbody')).toContainText('下一页记录')
+  await expect(nav).toContainText('共 41 条')
+  await expect(page.getByLabel('全选本页')).not.toBeChecked()
+  await page.goBack()
+  await expect(page.locator('tbody')).toContainText('查询用户')
+})

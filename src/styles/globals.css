@@ -97,6 +97,17 @@
   /* biome-ignore-end lint/complexity/noImportantStyles: 仅限减少动效的覆盖规则。 */
 }
 
+/* 模块加载、路由准备与会话恢复使用相同的首屏。 */
+#root:empty,
+.page-pending {
+  @apply grid min-h-svh place-content-center;
+
+  &::after {
+    content: '';
+    @apply size-4 animate-spin rounded-full border-2 border-current border-t-transparent;
+  }
+}
+
 @utility page-title {
   @apply text-2xl leading-9 font-semibold tracking-tight;
 }
@@ -144,11 +155,21 @@
 }
 
 @utility management-table {
+  /* 待加载的记录只绘制占位条，无需为每行创建 DOM。 */
+  & .table-placeholder {
+    @apply absolute inset-x-2 inset-y-0 rounded-none;
+    mask-image: repeating-linear-gradient(
+      transparent 0 0.875rem,
+      black 0.875rem 1.75rem,
+      transparent 1.75rem 2.75rem
+    );
+  }
+
   & td.sticky-end {
     @apply w-px py-1.5;
   }
 
-  & td:not(.sticky-end) {
+  & td:not(.sticky-end, .table-message) {
     @apply truncate;
   }
 

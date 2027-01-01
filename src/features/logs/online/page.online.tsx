@@ -9,6 +9,7 @@ import {
   type SessionRow,
   sessionsKey,
 } from '@/api/logs/online'
+import { DataTableBody } from '@/components/data-table/body'
 import { DataTableColumnHeader } from '@/components/data-table/column-header'
 import { actionColumn, sortedFeatures } from '@/components/data-table/options'
 import { TextCell } from '@/components/data-table/text-cell'
@@ -27,18 +28,9 @@ import {
 } from '@/components/ui/alert-dialog'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
-import { Empty } from '@/components/ui/empty'
 import { Input } from '@/components/ui/input'
-import { Spinner } from '@/components/ui/spinner'
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHeader,
-  TableRow,
-} from '@/components/ui/table'
+import { Table, TableCell, TableHeader, TableRow } from '@/components/ui/table'
 import { usePermissions } from '@/hooks/use-session'
-import { responseErrorMessage } from '@/lib/http/schema'
 import { textValue } from '@/utils/search'
 
 const features = sortedFeatures
@@ -182,113 +174,99 @@ export function Online() {
         </form>
         <DataTableViewOptions table={table} />
       </div>
-      {query.isPending ? (
-        <Empty>
-          <Spinner />
-        </Empty>
-      ) : query.error ? (
-        <Empty role="alert">
-          {responseErrorMessage(query.error)}
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            onClick={() => void query.refetch()}
+      <div className="@container/table overflow-hidden rounded-md border">
+        <Table className="management-table">
+          <TableHeader>
+            <TableRow>
+              {table.getFlatHeaders().map((header) => (
+                <DataTableColumnHeader
+                  key={header.id}
+                  header={header}
+                  pageOnly={false}
+                />
+              ))}
+            </TableRow>
+          </TableHeader>
+          <DataTableBody
+            headers={table.getFlatHeaders()}
+            pending={query.isPending}
+            paused={query.isPaused}
+            error={query.error}
+            onRetry={query.refetch}
           >
-            重试
-          </Button>
-        </Empty>
-      ) : !query.data?.length ? (
-        <Empty>暂无数据</Empty>
-      ) : (
-        <div className="@container/table overflow-hidden rounded-md border">
-          <Table className="management-table">
-            <TableHeader>
-              <TableRow>
-                {table.getFlatHeaders().map((header) => (
-                  <DataTableColumnHeader
-                    key={header.id}
-                    header={header}
-                    pageOnly={false}
-                  />
-                ))}
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {table.getRowModel().rows.map((entry) => {
-                const row = entry.original
-                const current = sessionId === row.session_uuid
-                return (
-                  <TableRow key={entry.id}>
-                    {entry.getVisibleCells().map((cell) =>
-                      cell.column.getIsPinned() === 'end' ? (
-                        <TableCell
-                          key={cell.id}
-                          className="sticky-end text-right"
-                        >
-                          {current ? (
-                            <span className="inline-flex min-h-8 items-center px-3 text-muted-foreground">
-                              当前会话
-                            </span>
-                          ) : (
-                            <AlertDialog>
-                              <AlertDialogTrigger asChild>
-                                <Button
-                                  type="button"
-                                  size="sm"
-                                  variant="destructive-ghost"
+            {table.getRowModel().rows.map((entry) => {
+              const row = entry.original
+              const current = sessionId === row.session_uuid
+              return (
+                <TableRow key={entry.id}>
+                  {entry.getVisibleCells().map((cell) =>
+                    cell.column.getIsPinned() === 'end' ? (
+                      <TableCell
+                        key={cell.id}
+                        className="sticky-end text-right"
+                      >
+                        {current ? (
+                          <span className="inline-flex min-h-8 items-center px-3 text-muted-foreground">
+                            当前会话
+                          </span>
+                        ) : (
+                          <AlertDialog>
+                            <AlertDialogTrigger asChild>
+                              <Button
+                                type="button"
+                                size="sm"
+                                variant="destructive-ghost"
+                                disabled={kick.isPending}
+                              >
+                                {row.status === 1 ? '强制下线' : '撤销会话'}
+                              </Button>
+                            </AlertDialogTrigger>
+                            <AlertDialogContent>
+                              <AlertDialogHeader>
+                                <AlertDialogTitle>
+                                  {row.status === 1 ? '强制下线' : '撤销会话'}
+                                </AlertDialogTitle>
+                                <AlertDialogDescription>{`确定要撤销 ${row.username} 在 ${row.ip} 的会话吗？`}</AlertDialogDescription>
+                              </AlertDialogHeader>
+                              <AlertDialogFooter>
+                                <AlertDialogCancel>取消</AlertDialogCancel>
+                                <AlertDialogAction
+                                  variant="destructive"
                                   disabled={kick.isPending}
+                                  onClick={() =>
+                                    kick.mutate({
+                                      id: row.id,
+                                      session_uuid: row.session_uuid,
+                                    })
+                                  }
                                 >
                                   {row.status === 1 ? '强制下线' : '撤销会话'}
-                                </Button>
-                              </AlertDialogTrigger>
-                              <AlertDialogContent>
-                                <AlertDialogHeader>
-                                  <AlertDialogTitle>
-                                    {row.status === 1 ? '强制下线' : '撤销会话'}
-                                  </AlertDialogTitle>
-                                  <AlertDialogDescription>{`确定要撤销 ${row.username} 在 ${row.ip} 的会话吗？`}</AlertDialogDescription>
-                                </AlertDialogHeader>
-                                <AlertDialogFooter>
-                                  <AlertDialogCancel>取消</AlertDialogCancel>
-                                  <AlertDialogAction
-                                    variant="destructive"
-                                    disabled={kick.isPending}
-                                    onClick={() =>
-                                      kick.mutate({
-                                        id: row.id,
-                                        session_uuid: row.session_uuid,
-                                      })
-                                    }
-                                  >
-                                    {row.status === 1 ? '强制下线' : '撤销会话'}
-                                  </AlertDialogAction>
-                                </AlertDialogFooter>
-                              </AlertDialogContent>
-                            </AlertDialog>
-                          )}
-                        </TableCell>
-                      ) : (
-                        <TableCell
-                          key={cell.id}
-                          style={{ maxWidth: cell.column.getSize() }}
-                          title={
-                            typeof cell.getValue() === 'string'
-                              ? String(cell.getValue())
-                              : undefined
-                          }
-                        >
-                          <table.FlexRender cell={cell} />
-                        </TableCell>
-                      ),
-                    )}
-                  </TableRow>
-                )
-              })}
-            </TableBody>
-          </Table>
-        </div>
-      )}
+                                </AlertDialogAction>
+                              </AlertDialogFooter>
+                            </AlertDialogContent>
+                          </AlertDialog>
+                        )}
+                      </TableCell>
+                    ) : (
+                      <TableCell
+                        key={cell.id}
+                        style={{ maxWidth: cell.column.getSize() }}
+                        title={
+                          typeof cell.getValue() === 'string'
+                            ? String(cell.getValue())
+                            : undefined
+                        }
+                      >
+                        <table.FlexRender cell={cell} />
+                      </TableCell>
+                    ),
+                  )}
+                </TableRow>
+              )
+            })}
+          </DataTableBody>
+        </Table>
+      </div>
     </>
   )
 }

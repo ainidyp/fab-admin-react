@@ -1279,12 +1279,14 @@ test('插件下载识别 JSON 错误和 ZIP 文件，卸载展示服务端提示
 })
 
 test('异常响应不展示校验器内部信息，重试后可以展示空结果', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 })
   const { replies } = await backend(page)
   replies['/sys/roles'] = result([{ name: '字段残缺' }])
   await page.goto('/system/role')
   await expect(page.getByRole('alert')).toContainText(
     '返回的数据格式不正确，请刷新重试',
   )
+  await expect(button(page, '重试')).toBeInViewport()
   replies['/sys/roles'] = { ...result([]), total_pages: 0 }
   await button(page, '重试').click()
   await expect(page.getByText('暂无数据')).toBeVisible()
@@ -1748,6 +1750,17 @@ test('服务监控展示主机和磁盘数据，手动刷新只请求监控接�
   await button(page, '刷新').click()
   await expect(page.getByText('2200 MHz')).toBeVisible()
   expect(reads).toEqual(['/monitors/server'])
+
+  await page.route('**/api/v1/monitors/server', (route) => route.abort(), {
+    times: 1,
+  })
+  await button(page, '刷新').click()
+  await expect(page.getByRole('alert')).toBeVisible()
+  await expect(page.getByText('2200 MHz')).toBeVisible()
+  host.cpu.current_freq = 2400
+  await button(page, '重试').click()
+  await expect(page.getByText('2400 MHz')).toBeVisible()
+  await expect(page.getByRole('alert')).toHaveCount(0)
 })
 
 test('菜单查询按已提交条件取数，重置后恢复完整菜单树', async ({ page }) => {
@@ -2007,4 +2020,99 @@ test('执行记录保留任务全名，详情区分空值、字符串和结构�
   await expect(details.locator('dt:has-text("位置参数") + dd')).toHaveText('—')
   await expect(details.locator('pre')).toContainText('"retry": false')
   await expect(details.locator('dt:has-text("结果") + dd')).toHaveText('已完成')
+})
+
+test('悬停只准备页面代码，确认导航后列表和代码并行加载', async ({ page }) => {
+  const { reads } = await backend(page)
+  await page.goto('/workspace')
+  const link = page.locator('a[href="/system/user"]').first()
+  const listCalls = () => reads.filter((path) => path === '/sys/users')
+  let release!: () => void
+  const pending = new Promise<void>((resolve) => {
+    release = resolve
+  })
+  const chunk = '**/assets/_admin.system.user-*.js'
+  await page.route(chunk, async (route) => {
+    await pending
+    await route.continue()
+  })
+  try {
+    await Promise.all([page.waitForRequest(chunk), link.hover()])
+    expect(listCalls()).toHaveLength(0)
+    await link.click()
+    await expect.poll(listCalls).toHaveLength(1)
+    await expect(page.getByRole('heading', { name: '用户管理' })).toHaveCount(0)
+  } finally {
+    release()
+  }
+  await expect(page.locator('tbody')).toContainText('alice')
+  expect(listCalls()).toHaveLength(1)
+})
+
+test('慢请求被后续导航取代，目标页预取失败只由用户重试', async ({ page }) => {
+  const { replies, reads } = await backend(page)
+  replies['/sys/roles'] = result([{ id: 4 }])
+  let release!: () => void
+  const pending = new Promise<void>((resolve) => {
+    release = resolve
+  })
+  await page.route('**/api/v1/sys/users?*', async (route) => {
+    await pending
+    await route.fallback()
+  })
+  await page.goto('/workspace')
+  const sidebar = page.getByRole('navigation', { name: '主导航' })
+  const usersLoaded = page.waitForResponse('**/api/v1/sys/users?*')
+  try {
+    await Promise.all([
+      page.waitForRequest('**/api/v1/sys/users?*'),
+      sidebar.locator('a[href="/system/user"]').click(),
+    ])
+    await sidebar.locator('a[href="/system/role"]').click()
+    await expect(page.getByRole('alert')).toContainText('返回的数据格式不正确')
+    expect(reads.filter((path) => path === '/sys/roles')).toHaveLength(1)
+  } finally {
+    release()
+  }
+  await usersLoaded
+  replies['/sys/roles'] = result([role])
+  await button(page, '重试').click()
+  await expect(page.locator('tbody')).toContainText('运营')
+  await expect(page).toHaveURL('/system/role')
+  expect(reads.filter((path) => path === '/sys/roles')).toHaveLength(2)
+})
+
+test('在线用户刷新被拒绝后撤下旧记录和操作，重新读取成功才恢复', async ({
+  page,
+}) => {
+  await backend(page)
+  await page.goto('/log/online')
+  const rows = page.locator('tbody')
+  const action = rows.getByRole('button', { name: '撤销会话' })
+  await expect(action).toBeEnabled()
+  await page.route(
+    '**/api/v1/monitors/sessions*',
+    (route) =>
+      route.fulfill({
+        status: 403,
+        json: { code: 403, msg: '拒绝访问', data: null },
+      }),
+    { times: 1 },
+  )
+  await button(page, '刷新').click()
+  await expect(page.getByRole('alert')).toContainText('拒绝访问')
+  await expect(rows).not.toContainText('sample')
+  await expect(action).toHaveCount(0)
+
+  await page.route('**/api/v1/monitors/sessions*', (route) => route.abort(), {
+    times: 1,
+  })
+  await button(page, '重试').click()
+  await expect(page.getByRole('alert')).toContainText('无法连接服务')
+  await expect(rows).not.toContainText('sample')
+  await expect(action).toHaveCount(0)
+
+  await button(page, '重试').click()
+  await expect(action).toBeEnabled()
+  await expect(page.getByRole('alert')).toHaveCount(0)
 })

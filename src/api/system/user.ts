@@ -34,7 +34,6 @@ export const userSearch = z.object({
   dept: searchText,
   status: searchText,
 })
-type UserSearch = z.infer<typeof userSearch>
 
 type UserFields = {
   username: string
@@ -54,9 +53,27 @@ export type UpdateUserInput = UserFields & {
 }
 const path = '/sys/users'
 const userPage = pageOf(userSchema)
-export async function getUsers(filters: UserSearch, signal: AbortSignal) {
-  return userPage.parse(await authenticated(path, { params: filters, signal }))
+export function userListParams({
+  page = 1,
+  size = 20,
+  username,
+  phone,
+  dept,
+  status,
+}: z.infer<typeof userSearch>) {
+  return { page, size, username, phone, dept, status }
 }
+
+export function userListOptions(params: ReturnType<typeof userListParams>) {
+  return queryOptions({
+    queryKey: [...userListKey, params],
+    queryFn: async ({ signal }) =>
+      userPage.parse(await authenticated(path, { params, signal })),
+    // 预取失败由页面展示并重试，挂载时不重复发送。
+    retryOnMount: false,
+  })
+}
+
 export function createUser(input: CreateUserInput) {
   return authenticated(path, { method: 'POST', data: input })
 }

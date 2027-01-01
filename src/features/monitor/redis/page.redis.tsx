@@ -2,6 +2,7 @@ import { useQuery } from '@tanstack/react-query'
 import { RefreshCw } from 'lucide-react'
 import { Bar, BarChart, CartesianGrid, LabelList, XAxis, YAxis } from 'recharts'
 import { getRedisReport, type RedisReport } from '@/api/monitor/redis'
+import { QueryError } from '@/components/query-error'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import {
@@ -10,8 +11,7 @@ import {
   ChartTooltipContent,
 } from '@/components/ui/chart'
 import { Empty } from '@/components/ui/empty'
-import { Spinner } from '@/components/ui/spinner'
-import { responseErrorMessage } from '@/lib/http/schema'
+import { Skeleton } from '@/components/ui/skeleton'
 import { formatDuration } from '@/utils/duration'
 
 const modes: Record<string, string> = {
@@ -53,23 +53,20 @@ export function Redis() {
           刷新
         </Button>
       </header>
-      {query.isPending ? (
-        <Empty>
-          <Spinner />
-        </Empty>
-      ) : query.error ? (
-        <Empty role="alert">
-          {responseErrorMessage(query.error)}
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            onClick={() => void query.refetch()}
-          >
-            重试
-          </Button>
-        </Empty>
-      ) : (
+      {query.error && (
+        <QueryError error={query.error} onRetry={query.refetch} />
+      )}
+      {query.isPending && (
+        <div
+          className="grid gap-4 lg:grid-cols-[minmax(19rem,2fr)_minmax(0,3fr)]"
+          role="status"
+          aria-label="正在加载"
+        >
+          <Skeleton className="h-72" />
+          <Skeleton className="h-72" />
+        </div>
+      )}
+      {query.data && (
         <div className="grid gap-4 lg:grid-cols-[minmax(19rem,2fr)_minmax(0,3fr)]">
           <Card>
             <CardHeader>

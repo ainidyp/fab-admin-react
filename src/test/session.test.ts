@@ -188,3 +188,29 @@ test('续期后读取仍返回 401 时停止重试', async () => {
     '/private',
   ])
 })
+
+test.each([
+  [401, undefined],
+  [403, undefined],
+  [500, 'old'],
+  [0, 'old'],
+] as const)(
+  '刷新返回 %i 时仅撤下被拒绝查询的旧数据',
+  async (status, expected) => {
+    const queryKey = ['protected']
+    const error = new http.ApiError('读取失败', status)
+    queryClient.setQueryData(queryKey, 'old')
+    queryClient.setQueryData(['other'], 'unrelated')
+    await expect(
+      queryClient.fetchQuery({
+        queryKey,
+        staleTime: 0,
+        queryFn: vi.fn().mockRejectedValue(error),
+      }),
+    ).rejects.toBe(error)
+
+    expect(queryClient.getQueryState(queryKey)?.error).toBe(error)
+    expect(queryClient.getQueryData(queryKey)).toBe(expected)
+    expect(queryClient.getQueryData(['other'])).toBe('unrelated')
+  },
+)

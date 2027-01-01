@@ -1,10 +1,11 @@
 import { createFileRoute, Navigate } from '@tanstack/react-router'
+import { PagePending } from '@/components/layout/page-pending'
 import { SessionStatus } from '@/components/layout/session-status'
 import { ThemeSwitch } from '@/components/layout/theme-switch'
 import { appTitle } from '@/config/config.env'
 import { LoginForm } from '@/features/login/login-form'
 import { useSession } from '@/hooks/use-session'
-import { findPage, type Page, target } from '@/navigation/menu'
+import { findPage, landingTarget, type Page } from '@/navigation/menu'
 
 export const Route = createFileRoute('/login')({
   validateSearch: (query): { redirect?: Page['path']; frame?: string } => ({
@@ -23,15 +24,16 @@ export const Route = createFileRoute('/login')({
     if (session.isPending || session.error)
       return <SessionStatus session={session} />
     if (session.data) {
-      if (redirect)
-        return <Navigate replace to={redirect} search={returnSearch} />
-      if (frame)
-        return <Navigate replace to="/embed/$id" params={{ id: frame }} />
-      const { landing } = session.data.nav
-      return landing ? (
-        <Navigate replace {...target(landing)} />
-      ) : (
-        <Navigate replace to="/workspace" />
+      return (
+        <PagePending>
+          {redirect ? (
+            <Navigate replace to={redirect} search={returnSearch} />
+          ) : frame ? (
+            <Navigate replace to="/embed/$id" params={{ id: frame }} />
+          ) : (
+            <Navigate replace {...landingTarget(session.data.nav)} />
+          )}
+        </PagePending>
       )
     }
     return (

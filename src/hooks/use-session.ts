@@ -3,6 +3,7 @@ import type { Account } from '@/api/auth/identity'
 import type { Navigation } from '@/navigation/menu'
 
 type Identity = {
+  marker: string
   user: Account
   admin: boolean
   sessionId?: string
